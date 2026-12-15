@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.oj;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.JudgeManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
@@ -16,7 +18,6 @@ import top.hcode.hoj.pojo.vo.JudgeCaseVO;
 import top.hcode.hoj.pojo.vo.JudgeVO;
 import top.hcode.hoj.pojo.vo.SubmissionInfoVO;
 import top.hcode.hoj.pojo.vo.TestJudgeVO;
-import top.hcode.hoj.service.oj.JudgeService;
 
 import java.util.HashMap;
 
@@ -31,7 +32,7 @@ public class JudgeController {
 
 
     @Autowired
-    private JudgeService judgeService;
+    private JudgeManager judgeManager;
 
     /**
      * @param limit
@@ -56,8 +57,7 @@ public class JudgeController {
                                                      @RequestParam(value = "username", required = false) String searchUsername,
                                                      @RequestParam(value = "completeProblemID", defaultValue = "false") Boolean completeProblemID,
                                                      @RequestParam(value = "gid", required = false) Long gid) {
-
-        return judgeService.getJudgeList(limit, currentPage, onlyMine, searchPid, searchStatus, searchUsername, completeProblemID, gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getJudgeList(limit, currentPage, onlyMine, searchPid, searchStatus, searchUsername, completeProblemID, gid)));
     }
 
     /**
@@ -69,7 +69,7 @@ public class JudgeController {
     @GetMapping("/get-submission-detail")
     @AnonApi
     public CommonResult<SubmissionInfoVO> getSubmission(@RequestParam(value = "submitId", required = true) Long submitId) {
-        return judgeService.getSubmission(submitId);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getSubmission(submitId)));
     }
 
     /**
@@ -82,21 +82,21 @@ public class JudgeController {
     @RequiresPermissions("submit")
     @RequestMapping(value = "/submit-problem-judge", method = RequestMethod.POST)
     public CommonResult<Judge> submitProblemJudge(@RequestBody SubmitJudgeDTO judgeDto) {
-        return judgeService.submitProblemJudge(judgeDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.submitProblemJudge(judgeDto)));
     }
 
     @RequiresAuthentication
     @RequiresPermissions("submit")
     @RequestMapping(value = "/submit-problem-test-judge", method = RequestMethod.POST)
     public CommonResult<String> submitProblemTestJudge(@RequestBody TestJudgeDTO testJudgeDto) {
-        return judgeService.submitProblemTestJudge(testJudgeDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.submitProblemTestJudge(testJudgeDto), "success"));
     }
 
 
     @RequiresAuthentication
     @GetMapping("/get-test-judge-result")
     public CommonResult<TestJudgeVO> getTestJudgeResult(@RequestParam("testJudgeKey") String testJudgeKey) {
-        return judgeService.getTestJudgeResult(testJudgeKey);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getTestJudgeResult(testJudgeKey)));
     }
 
     /**
@@ -108,7 +108,7 @@ public class JudgeController {
     @RequiresAuthentication
     @GetMapping(value = "/resubmit")
     public CommonResult<Judge> resubmit(@RequestParam("submitId") Long submitId) {
-        return judgeService.resubmit(submitId);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.resubmit(submitId)));
     }
 
     /**
@@ -120,7 +120,7 @@ public class JudgeController {
     @PutMapping("/submission")
     @RequiresAuthentication
     public CommonResult<Void> updateSubmission(@RequestBody Judge judge) {
-        return judgeService.updateSubmission(judge);
+        return ApiCall.execute(() -> judgeManager.updateSubmission(judge));
     }
 
     /**
@@ -132,7 +132,7 @@ public class JudgeController {
     @RequestMapping(value = "/check-submissions-status", method = RequestMethod.POST)
     @AnonApi
     public CommonResult<HashMap<Long, Object>> checkCommonJudgeResult(@RequestBody SubmitIdListDTO submitIdListDto) {
-        return judgeService.checkCommonJudgeResult(submitIdListDto);
+        return CommonResult.successResponse(judgeManager.checkCommonJudgeResult(submitIdListDto));
     }
 
     /**
@@ -145,7 +145,7 @@ public class JudgeController {
     @RequestMapping(value = "/check-contest-submissions-status", method = RequestMethod.POST)
     @RequiresAuthentication
     public CommonResult<HashMap<Long, Object>> checkContestJudgeResult(@RequestBody SubmitIdListDTO submitIdListDto) {
-        return judgeService.checkContestJudgeResult(submitIdListDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.checkContestJudgeResult(submitIdListDto)));
     }
 
 
@@ -159,6 +159,6 @@ public class JudgeController {
     @GetMapping("/get-all-case-result")
     @AnonApi
     public CommonResult<JudgeCaseVO> getALLCaseResult(@RequestParam(value = "submitId", required = true) Long submitId) {
-        return judgeService.getALLCaseResult(submitId);
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getALLCaseResult(submitId)));
     }
 }

@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.file;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.file.ImportHydroProblemManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
-import top.hcode.hoj.service.file.ImportHydroProblemService;
 
 /**
  * @Author: Himit_ZH
@@ -24,7 +25,7 @@ import top.hcode.hoj.service.file.ImportHydroProblemService;
 public class ImportHydroProblemController {
 
     @Autowired
-    private ImportHydroProblemService importHydroProblemService;
+    private ImportHydroProblemManager importHydroProblemManager;
 
     /**
      * @param file
@@ -38,7 +39,7 @@ public class ImportHydroProblemController {
     @ResponseBody
     @PostMapping("/import-hydro-problem")
     public CommonResult<Void> importHydroProblem(@RequestParam("file") MultipartFile file) {
-        return importHydroProblemService.importHydroProblem(file);
+        return ApiCall.execute(() -> importHydroProblemManager.importHydroProblem(file));
     }
 
 

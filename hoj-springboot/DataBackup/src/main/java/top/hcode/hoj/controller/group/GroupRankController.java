@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.group;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.group.GroupRankManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.vo.OIRankVO;
-import top.hcode.hoj.service.group.GroupRankService;
 
 /**
  * @Author Himit_ZH
@@ -20,7 +21,7 @@ import top.hcode.hoj.service.group.GroupRankService;
 public class GroupRankController {
 
     @Autowired
-    private GroupRankService groupRankService;
+    private GroupRankManager groupRankManager;
 
     @GetMapping("/get-group-rank-list")
     @RequiresAuthentication
@@ -29,6 +30,6 @@ public class GroupRankController {
                                                      @RequestParam(value = "searchUser", required = false) String searchUser,
                                                      @RequestParam(value = "gid", required = true) Long gid,
                                                      @RequestParam(value = "type", required = true) Integer type) {
-        return groupRankService.getGroupRankList(limit, currentPage, searchUser, type, gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(groupRankManager.getGroupRankList(limit, currentPage, searchUser, type, gid)));
     }
 }

@@ -152,6 +152,7 @@ export const m = {
   // /views/oj/user/UserHome.vue
   Recent_login_time: '最近上线时间：',
   Not_set_yet: '这个家伙很懒，什么也没写…',
+  UserHome_Class: '班级',
   UserHome_Solved: '已解决',
   UserHome_Submissions: '总交题数',
   UserHome_Score: 'OI分数',
@@ -204,6 +205,7 @@ export const m = {
   // /views/oj/Home.vue
   Welcome_to: '欢迎使用 ',
   Recent_7_Days_AC_Rank: '最近一周过题榜单',
+  Weekly_Rank_Solved: '过题数',
   Other_OJ_Contest: '其它OJ的近期比赛',
   Latest_Problem: '最新题目',
   Supported_Remote_Online_Judge: '支持的远程评测平台',

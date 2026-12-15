@@ -1,5 +1,7 @@
 package top.hcode.hoj.manager.admin.rejudge;
 
+import top.hcode.hoj.submission.JudgeTasks;
+import top.hcode.hoj.submission.RankRevision;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.apache.shiro.SecurityUtils;
@@ -22,7 +24,7 @@ import top.hcode.hoj.pojo.entity.user.UserAcproblem;
 import top.hcode.hoj.shiro.AccountProfile;
 import top.hcode.hoj.utils.Constants;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 
 /**
@@ -62,8 +64,16 @@ public class RejudgeManager {
             Constants.Judge.STATUS_RUNTIME_ERROR.getStatus());
 
 
+    @Resource
+    private JudgeTasks tasks;
+
+    @Resource
+    private RankRevision ranks;
+
+    @Transactional(rollbackFor = Exception.class)
     public Judge rejudge(Long submitId) throws StatusFailException {
-        Judge judge = judgeEntityService.getById(submitId);
+        Judge judge = judgeEntityService.getOne(new QueryWrapper<Judge>().eq("submit_id",submitId).last("FOR UPDATE"));
+        if (judge == null) throw new StatusFailException("提交不存在");
 
         boolean isContestSubmission = judge.getCid() != 0;
 
@@ -85,7 +95,7 @@ public class RejudgeManager {
     @Transactional(rollbackFor = Exception.class)
     public void rejudgeContestProblem(Long cid, Long pid) throws StatusFailException {
         QueryWrapper<Judge> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("cid", cid).eq("pid", pid);
+        queryWrapper.eq("cid", cid).eq("pid", pid).orderByAsc("submit_id").last("FOR UPDATE");
         List<Judge> rejudgeList = judgeEntityService.list(queryWrapper);
 
         if (rejudgeList.size() == 0) {
@@ -132,7 +142,7 @@ public class RejudgeManager {
         } else {
             // 将对应比赛记录设置成默认值
             UpdateWrapper<ContestRecord> updateWrapper = new UpdateWrapper<>();
-            updateWrapper.eq("submit_id", submitId).setSql("status=null,score=null");
+            updateWrapper.eq("submit_id", submitId).setSql("status=null,score=null,use_time=null");
             resetContestRecordResult = contestRecordEntityService.update(updateWrapper);
         }
 
@@ -185,7 +195,7 @@ public class RejudgeManager {
         judgeCaseEntityService.remove(judgeCaseQueryWrapper);
         // 将对应比赛记录设置成默认值
         UpdateWrapper<ContestRecord> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.in("submit_id", submitIdList).setSql("status=null,score=null");
+        updateWrapper.in("submit_id", submitIdList).setSql("status=null,score=null,use_time=null");
         boolean resetContestRecordResult = contestRecordEntityService.update(updateWrapper);
 
         if (!resetContestRecordResult || !resetJudgeResult) {
@@ -211,7 +221,7 @@ public class RejudgeManager {
         QueryWrapper<Judge> judgeQueryWrapper = new QueryWrapper<>();
         judgeQueryWrapper
                 .select("submit_id", "status", "judger", "cid", "pid", "uid")
-                .eq("submit_id", submitId);
+                .eq("submit_id", submitId).last("FOR UPDATE");
         Judge judge = judgeEntityService.getOne(judgeQueryWrapper);
         if (judge == null) {
             throw new StatusFailException("错误：该提交数据已不存在！");
@@ -232,6 +242,7 @@ public class RejudgeManager {
                 .set("is_manual", true)
                 .set("judger", userRolesVo.getUsername())
                 .eq("submit_id", judge.getSubmitId());
+        ranks.bump(judge.getCid());
         Integer oiRankScore = null;
         if (score != null) {
             Problem problem = problemEntityService.getById(judge.getPid());
@@ -307,17 +318,19 @@ public class RejudgeManager {
         if (judge == null) {
             throw new StatusFailException("错误：该提交数据已不存在！");
         }
-        if (judge.getStatus().equals(Constants.Judge.STATUS_JUDGING.getStatus())
+        boolean revoked = tasks.revoke(submitId);
+        if (!revoked && (judge.getStatus().equals(Constants.Judge.STATUS_JUDGING.getStatus())
                 || judge.getStatus().equals(Constants.Judge.STATUS_COMPILING.getStatus())
                 || (judge.getStatus().equals(Constants.Judge.STATUS_PENDING.getStatus())
-                && !StringUtils.isEmpty(judge.getJudger()))) {
+                && !StringUtils.isEmpty(judge.getJudger())))) {
             throw new StatusFailException("错误：该提交正在评测中，无法取消，请稍后再尝试！");
         }
         AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();
 
         UpdateWrapper<Judge> judgeUpdateWrapper = new UpdateWrapper<>();
         judgeUpdateWrapper
-                .setSql("status=-4,score=null,oi_rank_score=null,is_manual=true,judger='" + userRolesVo.getUsername() + "'")
+                .set("status", -4).set("score", null).set("oi_rank_score", null)
+                .set("is_manual", true).set("judger", userRolesVo.getUsername())
                 .eq("submit_id", judge.getSubmitId());
         boolean isUpdateOK = judgeEntityService.update(judgeUpdateWrapper);
         if (!isUpdateOK) {
@@ -339,6 +352,7 @@ public class RejudgeManager {
                     .set("status", Constants.Contest.RECORD_NOT_AC_NOT_PENALTY.getCode());
             contestRecordEntityService.update(contestRecordUpdateWrapper);
         }
+        ranks.bump(judge.getCid());
         Judge res = new Judge();
         res.setSubmitId(submitId)
                 .setJudger(userRolesVo.getUsername())

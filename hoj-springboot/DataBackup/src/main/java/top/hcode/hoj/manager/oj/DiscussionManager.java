@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -38,6 +39,7 @@ import top.hcode.hoj.validator.CommonValidator;
 import top.hcode.hoj.validator.GroupValidator;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -48,6 +50,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class DiscussionManager {
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
+
     @Autowired
     private DiscussionEntityService discussionEntityService;
 
@@ -132,7 +137,9 @@ public class DiscussionManager {
         IPage<Discussion> discussionIPage = discussionEntityService.page(iPage, discussionQueryWrapper);
         List<Discussion> records = discussionIPage.getRecords();
         if (!CollectionUtils.isEmpty(records)) {
+            Map<String, String> names = publicAuthorNames.byUids(records.stream().map(Discussion::getUid).collect(Collectors.toSet()));
             for (Discussion discussion : records) {
+                discussion.setAuthorRealName(names.get(discussion.getUid()));
                 if (userRolesVo == null) {
                     discussion.setContent(null);
                 } else if (!userRolesVo.getUid().equals(discussion.getUid())) {
@@ -207,7 +214,7 @@ public class DiscussionManager {
         if (problemId != null) {
             QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
             problemQueryWrapper.eq("problem_id", problemId);
-            int problemCount = problemEntityService.count(problemQueryWrapper);
+            int problemCount = Math.toIntExact(problemEntityService.count(problemQueryWrapper));
             if (problemCount == 0) {
                 throw new StatusNotFoundException("对不起，该题目不存在，无法发布题解!");
             }
@@ -225,7 +232,7 @@ public class DiscussionManager {
         if (!isRoot && !isProblemAdmin && !isAdmin) {
             QueryWrapper<UserAcproblem> queryWrapper = new QueryWrapper<>();
             queryWrapper.eq("uid", userRolesVo.getUid()).select("distinct pid");
-            int userAcProblemCount = userAcproblemEntityService.count(queryWrapper);
+            int userAcProblemCount = Math.toIntExact(userAcproblemEntityService.count(queryWrapper));
             SwitchConfig switchConfig = nacosSwitchConfig.getSwitchConfig();
             if (userAcProblemCount < switchConfig.getDefaultCreateDiscussionACInitValue()) {
                 throw new StatusForbiddenException("对不起，您暂时不能评论！请先去提交题目通过" + switchConfig.getDefaultCreateDiscussionACInitValue() + "道以上!");

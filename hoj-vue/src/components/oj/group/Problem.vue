@@ -1072,7 +1072,7 @@ export default {
     },
     problemLanguages(newVal) {
       let data = {};
-      let languages = JSON.parse(JSON.stringify(newVal)).sort();
+      const languages = this.allLanguage.filter(lang => newVal.includes(lang.name)).map(lang => lang.name);
       for (let item of languages) {
         if (this.codeTemplate[item] === undefined) {
           let langConfig = this.allLanguage.find((lang) => {

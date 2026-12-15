@@ -1,7 +1,16 @@
 package top.hcode.hoj.dao;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.stereotype.Service;
+import top.hcode.hoj.mapper.RemoteJudgeAccountMapper;
 import top.hcode.hoj.pojo.entity.judge.RemoteJudgeAccount;
 
-public interface RemoteJudgeAccountEntityService extends IService<RemoteJudgeAccount> {
+
+/**
+ * @Author: Himit_ZH
+ * @Date: 2021/5/18 17:46
+ * @Description:
+ */
+@Service
+public class RemoteJudgeAccountEntityService extends ServiceImpl<RemoteJudgeAccountMapper, RemoteJudgeAccount> {
 }

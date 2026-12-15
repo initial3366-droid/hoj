@@ -35,4 +35,6 @@ public class ProblemInfoVO {
      * 题目默认模板
      */
     private HashMap<String, String> codeTemplate;
+
+    private String authorRealName;
 }

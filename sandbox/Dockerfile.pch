@@ -1,0 +1,5 @@
+# Build with sandbox/ as context on the exact runner used at runtime.
+ARG JUDGE_IMAGE
+FROM ${JUDGE_IMAGE}
+COPY build-pch.sh /usr/local/hoj-pch/build-pch.sh
+RUN sh /usr/local/hoj-pch/build-pch.sh

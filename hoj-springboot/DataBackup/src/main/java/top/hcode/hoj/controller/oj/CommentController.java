@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.CommentManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +13,6 @@ import top.hcode.hoj.pojo.entity.discussion.Comment;
 import top.hcode.hoj.pojo.vo.CommentListVO;
 import top.hcode.hoj.pojo.vo.CommentVO;
 import top.hcode.hoj.pojo.vo.ReplyVO;
-import top.hcode.hoj.service.oj.CommentService;
 
 import java.util.List;
 
@@ -25,7 +26,7 @@ import java.util.List;
 public class CommentController {
 
     @Autowired
-    private CommentService commentService;
+    private CommentManager commentManager;
 
 
     @GetMapping("/comments")
@@ -34,7 +35,7 @@ public class CommentController {
                                                    @RequestParam(value = "did", required = false) Integer did,
                                                    @RequestParam(value = "limit", required = false, defaultValue = "20") Integer limit,
                                                    @RequestParam(value = "currentPage", required = false, defaultValue = "1") Integer currentPage) {
-        return commentService.getComments(cid, did, limit, currentPage);
+        return ApiCall.invoke(() -> CommonResult.successResponse(commentManager.getComments(cid, did, limit, currentPage)));
     }
 
 
@@ -42,13 +43,13 @@ public class CommentController {
     @RequiresPermissions("comment_add")
     @RequiresAuthentication
     public CommonResult<CommentVO> addComment(@RequestBody Comment comment) {
-        return commentService.addComment(comment);
+        return ApiCall.invoke(() -> CommonResult.successResponse(commentManager.addComment(comment)));
     }
 
     @DeleteMapping("/comment")
     @RequiresAuthentication
     public CommonResult<Void> deleteComment(@RequestBody Comment comment) {
-        return commentService.deleteComment(comment);
+        return ApiCall.execute(() -> commentManager.deleteComment(comment));
     }
 
     @GetMapping("/comment-like")
@@ -57,27 +58,27 @@ public class CommentController {
                                                 @RequestParam("toLike") Boolean toLike,
                                                 @RequestParam("sourceId") Integer sourceId,
                                                 @RequestParam("sourceType") String sourceType) {
-        return commentService.addCommentLike(cid, toLike, sourceId, sourceType);
+        return ApiCall.execute(() -> commentManager.addCommentLike(cid, toLike, sourceId, sourceType));
     }
 
     @GetMapping("/reply")
     @AnonApi
     public CommonResult<List<ReplyVO>> getAllReply(@RequestParam("commentId") Integer commentId,
                                                    @RequestParam(value = "cid", required = false) Long cid) {
-        return commentService.getAllReply(commentId, cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(commentManager.getAllReply(commentId, cid)));
     }
 
     @PostMapping("/reply")
     @RequiresPermissions("reply_add")
     @RequiresAuthentication
     public CommonResult<ReplyVO> addReply(@RequestBody ReplyDTO replyDto) {
-        return commentService.addReply(replyDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(commentManager.addReply(replyDto)));
     }
 
     @DeleteMapping("/reply")
     @RequiresAuthentication
     public CommonResult<Void> deleteReply(@RequestBody ReplyDTO replyDto) {
-        return commentService.deleteReply(replyDto);
+        return ApiCall.execute(() -> commentManager.deleteReply(replyDto));
     }
 
 }

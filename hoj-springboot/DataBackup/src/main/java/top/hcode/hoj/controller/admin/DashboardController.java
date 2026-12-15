@@ -1,5 +1,6 @@
 package top.hcode.hoj.controller.admin;
 
+import top.hcode.hoj.manager.admin.system.DashboardManager;
 import org.apache.shiro.authz.annotation.Logical;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.entity.user.Session;
-import top.hcode.hoj.service.admin.system.DashboardService;
 
 
 import java.util.Map;
@@ -25,22 +25,20 @@ import java.util.Map;
 public class DashboardController {
 
     @Autowired
-    private DashboardService dashboardService;
+    private DashboardManager dashboardManager;
 
 
     @PostMapping("/get-sessions")
     @RequiresAuthentication
     @RequiresRoles(value = {"root","admin","problem_admin"},logical = Logical.OR)
     public CommonResult<Session> getRecentSession(){
-
-        return dashboardService.getRecentSession();
+        return CommonResult.successResponse(dashboardManager.getRecentSession());
     }
 
     @GetMapping("/get-dashboard-info")
     @RequiresAuthentication
     @RequiresRoles(value = {"root","admin","problem_admin"},logical = Logical.OR)
     public CommonResult<Map<Object,Object>> getDashboardInfo(){
-
-        return dashboardService.getDashboardInfo();
+        return CommonResult.successResponse(dashboardManager.getDashboardInfo());
     }
 }

@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.extra.emoji.EmojiUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -50,6 +51,9 @@ import java.util.regex.Pattern;
  */
 @Component
 public class CommentManager {
+
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
 
     @Autowired
     private CommentEntityService commentEntityService;
@@ -179,7 +183,7 @@ public class CommentManager {
             if (!isRoot && !isProblemAdmin && !isAdmin) {
                 QueryWrapper<UserAcproblem> queryWrapper = new QueryWrapper<>();
                 queryWrapper.eq("uid", userRolesVo.getUid()).select("distinct pid");
-                int userAcProblemCount = userAcproblemEntityService.count(queryWrapper);
+                int userAcProblemCount = Math.toIntExact(userAcproblemEntityService.count(queryWrapper));
 
                 SwitchConfig switchConfig = nacosSwitchConfig.getSwitchConfig();
                 if (userAcProblemCount < switchConfig.getDefaultCreateCommentACInitValue()) {
@@ -221,6 +225,7 @@ public class CommentManager {
             commentVo.setId(comment.getId());
             commentVo.setFromAvatar(comment.getFromAvatar());
             commentVo.setFromName(comment.getFromName());
+            commentVo.setFromRealName(userRolesVo.getRealname());
             commentVo.setFromUid(comment.getFromUid());
             commentVo.setLikeNum(0);
             commentVo.setGmtCreate(comment.getGmtCreate());
@@ -295,7 +300,7 @@ public class CommentManager {
             }
         }
         // 获取需要删除该评论的回复数
-        int replyNum = replyEntityService.count(new QueryWrapper<Reply>().eq("comment_id", comment.getId()));
+        int replyNum = Math.toIntExact(replyEntityService.count(new QueryWrapper<Reply>().eq("comment_id", comment.getId())));
 
         // 删除该数据 包括关联外键的reply表数据
         boolean isDeleteComment = commentEntityService.removeById(comment.getId());
@@ -437,7 +442,7 @@ public class CommentManager {
             if (!isRoot && !isProblemAdmin && !isAdmin) {
                 QueryWrapper<UserAcproblem> queryWrapper = new QueryWrapper<>();
                 queryWrapper.eq("uid", userRolesVo.getUid()).select("distinct pid");
-                int userAcProblemCount = userAcproblemEntityService.count(queryWrapper);
+                int userAcProblemCount = Math.toIntExact(userAcproblemEntityService.count(queryWrapper));
                 SwitchConfig switchConfig = nacosSwitchConfig.getSwitchConfig();
                 if (userAcProblemCount < switchConfig.getDefaultCreateCommentACInitValue()) {
                     throw new StatusForbiddenException("对不起，您暂时不能回复！请先去提交题目通过" +
@@ -491,6 +496,8 @@ public class CommentManager {
 
             ReplyVO replyVo = new ReplyVO();
             BeanUtil.copyProperties(reply, replyVo);
+            replyVo.setFromRealName(userRolesVo.getRealname());
+            replyVo.setToRealName(publicAuthorNames.byUid(reply.getToUid()));
             replyVo.setFromTitleName(userRolesVo.getTitleName());
             replyVo.setFromTitleColor(userRolesVo.getTitleColor());
             return replyVo;

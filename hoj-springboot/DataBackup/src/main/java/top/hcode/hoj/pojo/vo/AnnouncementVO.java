@@ -33,6 +33,8 @@ public class AnnouncementVO {
     @ApiModelProperty(value = "发布者的用户名")
     private String username;
 
+    private String authorRealName;
+
     @ApiModelProperty(value = "0可见，1不可见")
     private int status;
 

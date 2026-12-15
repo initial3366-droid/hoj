@@ -1,5 +1,6 @@
 package top.hcode.hoj.service;
 
+import top.hcode.hoj.contract.JudgeProtocol;
 import top.hcode.hoj.common.exception.SystemError;
 import top.hcode.hoj.pojo.dto.TestJudgeReq;
 import top.hcode.hoj.pojo.dto.TestJudgeRes;
@@ -11,6 +12,8 @@ import java.util.HashMap;
 public interface JudgeService {
 
     public void judge(Judge judge);
+
+    JudgeProtocol.Result evaluate(JudgeProtocol.Request request);
 
     public TestJudgeRes testJudge(TestJudgeReq testJudgeReq);
 

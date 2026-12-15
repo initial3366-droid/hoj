@@ -5,11 +5,12 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.Yaml;
 import top.hcode.hoj.judge.entity.LanguageConfig;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,9 @@ public class LanguageConfigLoader {
 
     private static HashMap<String, LanguageConfig> languageConfigMap;
 
+    @Value("${hoj.sandbox.python:3.7}")
+    private String pythonVersion = "3.7";
+
     @PostConstruct
     public void init() {
         if (init.compareAndSet(false, true)) {
@@ -61,13 +65,19 @@ public class LanguageConfigLoader {
     }
 
     public LanguageConfig getLanguageConfigByName(String langName) {
-        return languageConfigMap.get(langName);
+        // Imported historical submissions used a space before the standard version.
+        return languageConfigMap.get("C++ 23".equals(langName) ? "C++23" : langName);
     }
 
     private Iterable<Object> loadYml(String fileName) {
         try {
             Yaml yaml = new Yaml();
-            String ymlContent = ResourceUtil.readUtf8Str(fileName);
+            if (!pythonVersion.matches("3[.][0-9]{1,2}")) {
+                throw new IllegalArgumentException("Expected a CPython 3 minor version");
+            }
+            String ymlContent = ResourceUtil.readUtf8Str(fileName)
+                    .replace("{python_version}", pythonVersion)
+                    .replace("{python_tag}", pythonVersion.replace(".", ""));
             return yaml.loadAll(ymlContent);
         } catch (Exception e) {
             log.error("load language yaml error:", e);

@@ -18,7 +18,7 @@ import top.hcode.hoj.shiro.AccountProfile;
 import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.validator.ContestValidator;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
@@ -86,10 +86,6 @@ public class ContestScoreboardManager {
         if (removeStar == null) {
             removeStar = false;
         }
-        if (forceRefresh == null) {
-            forceRefresh = false;
-        }
-
         // 获取本场比赛的状态
         Contest contest = contestEntityService.getById(cid);
 
@@ -115,11 +111,9 @@ public class ContestScoreboardManager {
         if (userRolesVo != null) {
             currentUid = userRolesVo.getUid();
             isRoot = SecurityUtils.getSubject().hasRole("root");
-            // 不是比赛创建者或者超管无权限开启强制实时榜单
-            if (!isRoot && !contest.getUid().equals(currentUid)) {
-                forceRefresh = false;
-            }
         }
+        forceRefresh = Boolean.TRUE.equals(forceRefresh) && currentUid != null
+                && (isRoot || currentUid.equals(contest.getUid()));
 
 
         Integer currentPage = contestRankDto.getCurrentPage();

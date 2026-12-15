@@ -14,6 +14,7 @@ export const m = {
   Dashboard: 'ダッシュボード',
   General: '一般設定',
   User_Admin: 'ユーザー管理',
+  User_Class_School: 'クラス（学校）',
   Auth_Admin: '権限管理',
   Announcement_Admin: 'お知らせ管理',
   System_Config: 'システム設定',

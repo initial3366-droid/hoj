@@ -42,7 +42,7 @@ public class Tag implements Serializable {
     private Long gid;
 
     @ApiModelProperty(value = "标签分类ID")
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long tcid;
 
     @TableField(fill = FieldFill.INSERT)

@@ -1162,17 +1162,10 @@ Board.prototype.showInitBoard = function() {
         	 rankHTML = "<th class=\"rank\" width=\"" + rankPer + "%\">" + rank + "</th>";
 		else rankHTML = "<th class=\"rank\" width=\"" + rankPer + "%\">" + "*" + "</th>";
         // var teamHTML = "<td class=\"team\" width=\"" + teamPer + "%\"><span class=\"fw-bold\">" + team.teamName + "</span><span class=\"univ\">" + team.teamSchool + "</span></td>";
-        var avatarUrl;
-        if(team.avatar == null){
-            var avatarName = encodeURIComponent(team.teamName);
-            avatarUrl = "https://ui-avatars.com/api/?name=" + avatarName + "&background=random&color=ffffff&rounded=true&size=50";
-        }else{
-            avatarUrl = team.avatar;
-        }
         var teamHTML = 
             '<td class="team" width="' + teamPer + '%">' +
                 '<div class="team-row">' +
-                    '<img src="' + avatarUrl + '" alt="" class="team-avatar" />' +
+                    '<img alt="" class="team-avatar" />' +
                     '<div class="team-info">' +
                     '<div class="team-title" title="' + (team.teamName || '').replace(/"/g, '&quot;') + '">' + (team.teamName || '') + '</div>' +
                         '<div class="team-school">' + (team.teamSchool || '') + '</div>' +
@@ -1212,8 +1205,16 @@ Board.prototype.showInitBoard = function() {
                     </div>";
 
         var HTML = headHTML + rankHTML + teamHTML + solvedHTML + penaltyHTML + problemHTML + footHTML;
-        //填充HTML
-        $('body').append(HTML);
+        const row = $(HTML);
+        const avatar = row.find('.team-avatar')[0];
+        const fallback = "https://ui-avatars.com/api/?name=" + encodeURIComponent(team.teamName) +
+            "&background=random&color=ffffff&rounded=true&size=50";
+        const source = typeof team.avatar === "string" ? team.avatar.trim() : "";
+        if (source && source !== fallback) {
+            avatar.addEventListener("error", function () { this.src = fallback; }, { once: true });
+        }
+        avatar.src = source || fallback;
+        $('body').append(row);
         //设置奖牌对应的CSS样式
         if (medal != -1 && team.official == true)
             $("#team_" + team.teamId + ' .rank').addClass(this.medalStr[medal]);

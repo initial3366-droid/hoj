@@ -1,6 +1,9 @@
 package top.hcode.hoj.controller.oj;
 
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.TrainingManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.web.bind.annotation.*;
@@ -8,9 +11,7 @@ import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.RegisterTrainingDTO;
 import top.hcode.hoj.pojo.vo.*;
-import top.hcode.hoj.service.oj.TrainingService;
 
-import javax.annotation.Resource;
 import java.util.List;
 
 /**
@@ -23,8 +24,8 @@ import java.util.List;
 @RequestMapping("/api")
 public class TrainingController {
 
-    @Resource
-    private TrainingService trainingService;
+    @Autowired
+    private TrainingManager trainingManager;
 
     /**
      * @param limit
@@ -44,8 +45,7 @@ public class TrainingController {
                                                            @RequestParam(value = "keyword", required = false) String keyword,
                                                            @RequestParam(value = "categoryId", required = false) Long categoryId,
                                                            @RequestParam(value = "auth", required = false) String auth) {
-
-        return trainingService.getTrainingList(limit, currentPage, keyword, categoryId, auth);
+        return CommonResult.successResponse(trainingManager.getTrainingList(limit, currentPage, keyword, categoryId, auth));
     }
 
 
@@ -59,7 +59,7 @@ public class TrainingController {
     @GetMapping("/get-training-detail")
     @RequiresAuthentication
     public CommonResult<TrainingVO> getTraining(@RequestParam(value = "tid") Long tid) {
-        return trainingService.getTraining(tid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(trainingManager.getTraining(tid)));
     }
 
     /**
@@ -72,7 +72,7 @@ public class TrainingController {
     @GetMapping("/get-training-problem-list")
     @RequiresAuthentication
     public CommonResult<List<ProblemVO>> getTrainingProblemList(@RequestParam(value = "tid") Long tid) {
-        return trainingService.getTrainingProblemList(tid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(trainingManager.getTrainingProblemList(tid)));
     }
 
     /**
@@ -85,7 +85,7 @@ public class TrainingController {
     @PostMapping("/register-training")
     @RequiresAuthentication
     public CommonResult<Void> toRegisterTraining(@RequestBody RegisterTrainingDTO registerTrainingDto) {
-        return trainingService.toRegisterTraining(registerTrainingDto);
+        return ApiCall.execute(() -> trainingManager.toRegisterTraining(registerTrainingDto));
     }
 
 
@@ -99,7 +99,7 @@ public class TrainingController {
     @RequiresAuthentication
     @GetMapping("/get-training-access")
     public CommonResult<AccessVO> getTrainingAccess(@RequestParam(value = "tid") Long tid) {
-        return trainingService.getTrainingAccess(tid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(trainingManager.getTrainingAccess(tid)));
     }
 
 
@@ -118,7 +118,7 @@ public class TrainingController {
                                                                @RequestParam(value = "limit", required = false) Integer limit,
                                                                @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                                @RequestParam(value = "keyword", required = false) String keyword) {
-        return trainingService.getTrainingRank(tid, limit, currentPage, keyword);
+        return ApiCall.invoke(() -> CommonResult.successResponse(trainingManager.getTrainingRank(tid, limit, currentPage, keyword)));
     }
 
 }

@@ -671,8 +671,8 @@ export default {
         mode[lang.name] = lang.contentType;
       });
       this.mode = mode;
-      this.editor.setOption("mode", this.mode[this.language]);
-    });
+    }, () => {});
+    this.editor.setOption("mode", this.editorMode);
     this.editor.setOption("theme", this.theme);
     this.editor.setSize('100%', this.height);
     this.editor.on("inputRead", (instance, changeObj) => {
@@ -699,7 +699,6 @@ export default {
       this.$emit("update:value", newCode);
     },
     onLangChange(newVal) {
-      this.editor.setOption("mode", this.mode[newVal]);
       this.$emit("changeLang", newVal);
     },
     onThemeChange(newTheme) {
@@ -780,7 +779,7 @@ export default {
         type: this.type,
         userInput: this.userInput,
         expectedOutput: this.expectedOutput,
-        mode: this.mode[this.language],
+        mode: this.editorMode,
         isRemoteJudge: this.isRemoteJudge,
       };
       api.submitTestJudge(data).then(
@@ -851,6 +850,10 @@ export default {
       // get current editor object
       return this.$refs.myEditor.editor;
     },
+    editorMode() {
+      if (/^C\+\+ ?23(?: With O2)?$/.test(this.language)) return "text/x-c++src";
+      return this.mode[this.language];
+    },
     currentLanguage() {
       return this.language;
     },
@@ -866,6 +869,9 @@ export default {
     },
   },
   watch: {
+    editorMode(mode) {
+      this.editor.setOption("mode", mode);
+    },
     height(newVal){
       this.editor.setSize('100%', newVal);
       this.$nextTick(() => {

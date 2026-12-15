@@ -3,16 +3,6 @@
     <div slot="header">
       <span class="panel-title">{{ $t('m.Contest_Rank') }}</span>
     </div>
-    <div
-      v-show="showChart"
-      class="echarts"
-    >
-      <ECharts
-        :options="options"
-        ref="chart"
-        :autoresize="true"
-      ></ECharts>
-    </div>
     <el-row>
       <el-col
         :xs="24"
@@ -106,6 +96,7 @@
         align="center"
         ref="ACMContestRank"
         :data="dataRank"
+        :loading="loadingRank"
         :cell-class-name="cellClassName"
         @cell-click="getUserProblemSubmission"
       >
@@ -431,6 +422,16 @@
       @on-page-size-change="getContestRankData(1)"
       :layout="'prev, pager, next, sizes'"
     ></Pagination>
+    <div
+      v-show="showChart"
+      v-loading="loadingRank"
+      class="echarts"
+    >
+      <ECharts
+        :options="options"
+        :autoresize="true"
+      ></ECharts>
+    </div>
   </el-card>
 </template>
 <script>
@@ -580,7 +581,7 @@ export default {
         });
       }
     },
-    cellClassName({ row, rowIndex, column, columnIndex }) {
+    cellClassName({ row, rowIndex, column }) {
       if (row.username == this.userInfo.username) {
         if (
           column.property == "rank" ||
@@ -604,15 +605,7 @@ export default {
         column.property != "username" &&
         column.property != "realname"
       ) {
-        if (this.isContestAdmin) {
-          return row.cellClassName[
-            [this.contestProblems[columnIndex - 5].displayId]
-          ];
-        } else {
-          return row.cellClassName[
-            [this.contestProblems[columnIndex - 4].displayId]
-          ];
-        }
+        return row.cellClassName[column.property];
       } else {
         if (row.isConcerned && column.property !== "username") {
           return "bg-concerned";
@@ -621,21 +614,19 @@ export default {
     },
     applyToTable(dataRank) {
       dataRank.forEach((rank, i) => {
-        let info = rank.submissionInfo;
+        const info = rank.submissionInfo || {};
         let cellClass = {};
         if (this.concernedList.indexOf(rank.uid) != -1) {
           rank.isConcerned = true;
         }
         Object.keys(info).forEach((problemID) => {
-          rank[problemID] = info[problemID];
-          if (rank[problemID].ACTime != null) {
-            rank[problemID].errorNum += 1;
-            rank[problemID].specificTime = this.parseTimeToSpecific(
-              rank[problemID].ACTime
-            );
-            rank[problemID].ACTime = parseInt(rank[problemID].ACTime / 60);
+          const status = { ...info[problemID] };
+          rank[problemID] = status;
+          if (status.ACTime != null) {
+            status.errorNum += 1;
+            status.specificTime = this.parseTimeToSpecific(status.ACTime);
+            status.ACTime = parseInt(status.ACTime / 60);
           }
-          let status = info[problemID];
           if(status.isAfterContest && status.isAC){
             cellClass[problemID] = "after-ac";
           } else if (status.isFirstAC) {
@@ -685,7 +676,7 @@ export default {
           rank.username
         );
         users.push(rankShowName);
-        let info = rank.submissionInfo;
+        const info = rank.submissionInfo || {};
         // 提取出已AC题目的时间
         let timeData = [];
         Object.keys(info).forEach((problemID) => {
@@ -731,9 +722,6 @@ export default {
       if (newVal.length != 0) {
         this.addChartCategory(this.contestProblems);
       }
-    },
-    isContainsAfterContestJudge(newVal, OldVal) {
-      this.getContestRankData(this.page);
     },
   },
   computed: {

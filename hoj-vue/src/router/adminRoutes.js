@@ -4,6 +4,7 @@ const Login= ()=>import('@/views/admin/Login')
 const Home= ()=>import('@/views/admin/Home')
 const Dashboard= ()=>import('@/views/admin/Dashboard')
 const User= ()=>import('@/views/admin/general/User')
+const TeamAwards = () => import('@/views/admin/general/TeamAwards')
 const Announcement= ()=>import('@/views/admin/general/Announcement')
 const SysNotice= ()=>import('@/views/admin/general/SysNotice')
 const SystemConfig= ()=>import('@/views/admin/general/SystemConfig')
@@ -50,6 +51,12 @@ const adminRoutes= [
           component: User,
           meta: { requireSuperAdmin: true,title:'User Admin'},
       },
+        {
+          path: 'team-awards',
+          name: 'admin-team-awards',
+          component: TeamAwards,
+          meta: { requireSuperAdmin: true, title: 'Team Awards' },
+        },
         {
           path: 'announcement',
           name: 'admin-announcement',

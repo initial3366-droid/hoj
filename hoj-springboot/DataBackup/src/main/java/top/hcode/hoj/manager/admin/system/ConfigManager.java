@@ -13,6 +13,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.stereotype.Component;
@@ -77,6 +78,15 @@ public class ConfigManager {
     @Value("${spring.cloud.nacos.url}")
     private String NACOS_URL;
 
+    @Value("${spring.cloud.nacos.config.server-addr}")
+    private String nacosAddress;
+
+    @Value("${spring.cloud.nacos.config.enabled:true}")
+    private boolean useNacos;
+
+    @Value("${spring.cloud.nacos.discovery.enabled:true}")
+    private boolean discoveryEnabled;
+
     @Value("${spring.cloud.nacos.config.prefix}")
     private String prefix;
 
@@ -98,6 +108,36 @@ public class ConfigManager {
     @Value("${spring.cloud.nacos.config.password}")
     private String nacosPassword;
 
+    private List<ServiceInstance> dashboardInstances(String serviceName) {
+        if (!discoveryEnabled) return Collections.emptyList();
+        try {
+            return discoveryClient.getInstances(serviceName);
+        } catch (RuntimeException e) {
+            log.debug("Dashboard discovery unavailable for {}", serviceName, e);
+            return Collections.emptyList();
+        }
+    }
+
+    // Dashboard polling runs every five seconds. Bound the optional metrics request.
+    private final RestTemplate metricsClient = new RestTemplateBuilder()
+            .connectTimeout(java.time.Duration.ofSeconds(1))
+            .readTimeout(java.time.Duration.ofSeconds(2))
+            .build();
+
+    private JSONObject nacosMetrics() {
+        if (!useNacos && !discoveryEnabled) {
+            return new JSONObject().set("status", "DISABLED");
+        }
+        try {
+            String response = metricsClient.getForObject(NACOS_URL + "/nacos/v1/ns/operator/metrics", String.class);
+            JSONObject metrics = JSONUtil.parseObj(response);
+            if (StringUtils.hasText(metrics.getStr("status"))) return metrics;
+        } catch (RuntimeException e) {
+            log.debug("Dashboard Nacos metrics unavailable", e);
+        }
+        return new JSONObject().set("status", "UNKNOWN");
+    }
+
     /**
      * @MethodName getServiceInfo
      * @Params * @param null
@@ -110,15 +150,10 @@ public class ConfigManager {
 
         JSONObject result = new JSONObject();
 
-        List<ServiceInstance> serviceInstances = discoveryClient.getInstances(currentServiceName);
-
-        // 获取nacos中心配置所在的机器环境
-        String response = restTemplate.getForObject(NACOS_URL + "/nacos/v1/ns/operator/metrics", String.class);
-
-        JSONObject jsonObject = JSONUtil.parseObj(response);
-        // 获取当前数据后台所在机器环境
-        int cores = OshiUtil.getCpuInfo().getCpuNum(); // 当前机器的cpu核数
-        double cpuLoad = 100 - OshiUtil.getCpuInfo().getFree();
+        List<ServiceInstance> serviceInstances = dashboardInstances(currentServiceName);
+        var cpu = OshiUtil.getCpuInfo();
+        int cores = cpu.getCpuNum();
+        double cpuLoad = 100 - cpu.getFree();
         String percentCpuLoad = String.format("%.2f", cpuLoad) + "%"; // 当前服务所在机器cpu使用率
 
         double totalVirtualMemory = OshiUtil.getMemory().getTotal(); // 当前服务所在机器总内存
@@ -126,7 +161,7 @@ public class ConfigManager {
         double value = freePhysicalMemorySize / totalVirtualMemory;
         String percentMemoryLoad = String.format("%.2f", (1 - value) * 100) + "%"; // 当前服务所在机器内存使用率
 
-        result.put("nacos", jsonObject);
+        result.put("nacos", nacosMetrics());
         result.put("backupCores", cores);
         result.put("backupService", serviceInstances);
         result.put("backupPercentCpuLoad", percentCpuLoad);
@@ -136,7 +171,7 @@ public class ConfigManager {
 
     public List<JSONObject> getJudgeServiceInfo() {
         List<JSONObject> serviceInfoList = new LinkedList<>();
-        List<ServiceInstance> serviceInstances = discoveryClient.getInstances(judgeServiceName);
+        List<ServiceInstance> serviceInstances = dashboardInstances(judgeServiceName);
         for (ServiceInstance serviceInstance : serviceInstances) {
             try {
                 String result = restTemplate.getForObject(serviceInstance.getUri() + "/get-sys-config", String.class);
@@ -465,9 +500,8 @@ public class ConfigManager {
                                           String oj) {
 
         if (CollectionUtils.isEmpty(usernameList) || CollectionUtils.isEmpty(passwordList) || usernameList.size() != passwordList.size()) {
-            log.error("[Change by Switch] [{}]: There is no account or password configured for remote judge, " +
-                            "username list:{}, password list:{}", oj, Arrays.toString(usernameList.toArray()),
-                    Arrays.toString(passwordList.toArray()));
+            log.warn("Remote judge account list missing or mismatched for {}", oj);
+            return;
         }
 
         QueryWrapper<RemoteJudgeAccount> remoteJudgeAccountQueryWrapper = new QueryWrapper<>();
@@ -495,9 +529,10 @@ public class ConfigManager {
 
 
     public boolean sendNewConfigToNacos() {
+        if (!useNacos) return false;
 
         Properties properties = new Properties();
-        properties.put("serverAddr", NACOS_URL);
+        properties.put("serverAddr", nacosAddress);
 
         // if need username and password to login
         properties.put("username", nacosUsername);

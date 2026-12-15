@@ -9,7 +9,7 @@ import top.hcode.hoj.exception.AccessException;
 import top.hcode.hoj.pojo.dto.TestJudgeDTO;
 import top.hcode.hoj.pojo.dto.SubmitJudgeDTO;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -26,7 +26,7 @@ public class JudgeValidator {
     private AccessValidator accessValidator;
 
     private final static List<String> HOJ_LANGUAGE_LIST = Arrays.asList(
-            "C++", "C++ With O2", "C++ 17", "C++ 17 With O2","C++ 20", "C++ 20 With O2",
+            "C++", "C++ With O2", "C++ 17", "C++ 17 With O2","C++ 20", "C++ 20 With O2", "C++23", "C++23 With O2",
             "C", "C With O2", "Python3", "Python2", "Java", "Golang", "C#", "PHP", "PyPy2", "PyPy3",
             "JavaScript Node", "JavaScript V8", "Ruby", "Rust");
 

@@ -18,11 +18,11 @@ import org.springframework.web.client.RestTemplate;
 import top.hcode.hoj.mapper.*;
 import top.hcode.hoj.pojo.entity.problem.Language;
 import top.hcode.hoj.pojo.entity.problem.Problem;
-import top.hcode.hoj.dao.common.impl.AnnouncementEntityServiceImpl;
-import top.hcode.hoj.dao.discussion.impl.DiscussionEntityServiceImpl;
-import top.hcode.hoj.dao.problem.impl.LanguageEntityServiceImpl;
-import top.hcode.hoj.dao.user.impl.UserInfoEntityServiceImpl;
-import top.hcode.hoj.dao.user.impl.UserRoleEntityServiceImpl;
+import top.hcode.hoj.dao.common.AnnouncementEntityService;
+import top.hcode.hoj.dao.discussion.DiscussionEntityService;
+import top.hcode.hoj.dao.problem.LanguageEntityService;
+import top.hcode.hoj.dao.user.UserInfoEntityService;
+import top.hcode.hoj.dao.user.UserRoleEntityService;
 import top.hcode.hoj.utils.IpUtils;
 import top.hcode.hoj.utils.JsoupUtils;
 import top.hcode.hoj.utils.RedisUtils;
@@ -47,7 +47,7 @@ public class DataBackupApplicationTests {
     private UserRoleMapper userRoleMapper;
 
     @Autowired
-    private UserRoleEntityServiceImpl userRoleService;
+    private UserRoleEntityService userRoleService;
 
     @Autowired
     private RoleAuthMapper roleAuthMapper;
@@ -56,14 +56,14 @@ public class DataBackupApplicationTests {
     private ContestMapper contestMapper;
 
     @Autowired
-    private UserInfoEntityServiceImpl userInfoService;
+    private UserInfoEntityService userInfoService;
 
 
     @Autowired
-    private AnnouncementEntityServiceImpl announcementService;
+    private AnnouncementEntityService announcementService;
 
     @Autowired
-    private DiscussionEntityServiceImpl discussionService;
+    private DiscussionEntityService discussionService;
 
     @Test
     public void Test1() {
@@ -219,7 +219,7 @@ public class DataBackupApplicationTests {
 
 
     @Autowired
-    private LanguageEntityServiceImpl languageService;
+    private LanguageEntityService languageService;
 
     @Test
     public void Test8() throws IOException {

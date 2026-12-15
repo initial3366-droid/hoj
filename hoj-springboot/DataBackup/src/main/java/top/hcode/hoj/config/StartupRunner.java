@@ -24,7 +24,7 @@ import top.hcode.hoj.pojo.entity.problem.ProblemLanguage;
 import top.hcode.hoj.pojo.vo.ConfigVO;
 import top.hcode.hoj.utils.Constants;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
  * @Description:项目启动后，初始化运行该run方法
  */
 @Component
+@org.springframework.context.annotation.Profile("!standalone")
 @Slf4j(topic = "hoj")
 public class StartupRunner implements CommandLineRunner {
 
@@ -337,7 +338,7 @@ public class StartupRunner implements CommandLineRunner {
         }
 
         if (isChanged) {
-            nacosSwitchConfig.publishWebConfig();
+            nacosSwitchConfig.publishSwitchConfig();
         }
 
         if (openRemoteJudge.equals("true")) {
@@ -379,9 +380,8 @@ public class StartupRunner implements CommandLineRunner {
 
 
         if (CollectionUtils.isEmpty(usernameList) || CollectionUtils.isEmpty(passwordList) || usernameList.size() != passwordList.size()) {
-            log.error("[Init System Config] [{}]: There is no account or password configured for remote judge, " +
-                            "username list:{}, password list:{}", oj, Arrays.toString(usernameList.toArray()),
-                    Arrays.toString(passwordList.toArray()));
+            log.warn("Remote judge account list missing or mismatched for {}", oj);
+            return;
         }
 
         List<RemoteJudgeAccount> remoteAccountList = new LinkedList<>();
@@ -412,7 +412,7 @@ public class StartupRunner implements CommandLineRunner {
         QueryWrapper<Language> rubyLanguageQueryWrapper = new QueryWrapper<>();
         rubyLanguageQueryWrapper.eq("oj", "ME")
                 .eq("name", "Ruby");
-        int countRuby = languageEntityService.count(rubyLanguageQueryWrapper);
+        int countRuby = Math.toIntExact(languageEntityService.count(rubyLanguageQueryWrapper));
         if (countRuby == 0) {
             Language rubyLanguage = new Language();
             rubyLanguage.setName("Ruby")
@@ -432,7 +432,7 @@ public class StartupRunner implements CommandLineRunner {
         QueryWrapper<Language> rustLanguageQueryWrapper = new QueryWrapper<>();
         rustLanguageQueryWrapper.eq("oj", "ME")
                 .eq("name", "Rust");
-        int countRust = languageEntityService.count(rustLanguageQueryWrapper);
+        int countRust = Math.toIntExact(languageEntityService.count(rustLanguageQueryWrapper));
         if (countRust == 0) {
             Language rustLanguage = new Language();
             rustLanguage.setName("Rust")
@@ -468,7 +468,7 @@ public class StartupRunner implements CommandLineRunner {
             QueryWrapper<Language> languageQueryWrapper = new QueryWrapper<>();
             languageQueryWrapper.eq("oj", "ME")
                     .eq("name", language);
-            int count = languageEntityService.count(languageQueryWrapper);
+            int count = Math.toIntExact(languageEntityService.count(languageQueryWrapper));
             if (count == 0) {
                 Language newLanguage = buildHOJLanguage(language);
                 boolean isOk = languageEntityService.save(newLanguage);
@@ -541,7 +541,7 @@ public class StartupRunner implements CommandLineRunner {
                 // 2023.09.24 由于atcoder官网废弃之前全部的语言，所以根据新语言来判断是否需要重新清空，添加最新的语言
                 languageQueryWrapper.eq("name", "なでしこ (cnako3 3.4.20)");
             }
-            int count = languageEntityService.count(languageQueryWrapper);
+            int count = Math.toIntExact(languageEntityService.count(languageQueryWrapper));
             if (count == 0) {
                 if (Objects.equals(remoteOJ, Constants.RemoteOJ.ATCODER)) {
                     // 2023.09.24 由于atcoder官网废弃之前全部的语言，所以根据新语言来判断是否需要重新清空，添加最新的语言
@@ -692,7 +692,7 @@ public class StartupRunner implements CommandLineRunner {
          * 2024.02.23 新增loj语言支持
          */
 
-        int count = languageEntityService.count(new QueryWrapper<Language>()
+        long count = languageEntityService.count(new QueryWrapper<Language>()
                 .eq("oj", Constants.RemoteOJ.LIBRE.getName())
         );
         if (count == 0) {

@@ -1,5 +1,8 @@
 package top.hcode.hoj.controller.oj;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.ContestScrollBoardManager;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -8,9 +11,7 @@ import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.vo.ContestScrollBoardInfoVO;
 import top.hcode.hoj.pojo.vo.ContestScrollBoardSubmissionVO;
-import top.hcode.hoj.service.oj.ContestScrollBoardService;
 
-import javax.annotation.Resource;
 import java.util.List;
 
 /**
@@ -22,12 +23,12 @@ import java.util.List;
 @AnonApi
 public class ContestScrollBoardController {
 
-    @Resource
-    private ContestScrollBoardService contestScrollBoardService;
+    @Autowired
+    private ContestScrollBoardManager contestScrollBoardManager;
 
     @GetMapping("/get-contest-scroll-board-info")
     public CommonResult<ContestScrollBoardInfoVO> getContestScrollBoardInfo(@RequestParam(value = "cid") Long cid) {
-        return contestScrollBoardService.getContestScrollBoardInfo(cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestScrollBoardManager.getContestScrollBoardInfo(cid)));
     }
 
 
@@ -35,7 +36,7 @@ public class ContestScrollBoardController {
     public CommonResult<List<ContestScrollBoardSubmissionVO>> getContestScrollBoardSubmission(
             @RequestParam(value = "cid", required = true) Long cid,
             @RequestParam(value = "removeStar", defaultValue = "false") Boolean removeStar) {
-        return contestScrollBoardService.getContestScrollBoardSubmission(cid, removeStar);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestScrollBoardManager.getContestScrollBoardSubmission(cid, removeStar)));
     }
 
 

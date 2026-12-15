@@ -16,7 +16,6 @@ import top.hcode.hoj.mapper.RoleAuthMapper;
 import top.hcode.hoj.pojo.entity.user.Auth;
 import top.hcode.hoj.pojo.entity.user.Role;
 import top.hcode.hoj.pojo.entity.user.UserInfo;
-import top.hcode.hoj.utils.JwtUtils;
 
 import java.util.LinkedList;
 import java.util.List;
@@ -29,9 +28,6 @@ import java.util.List;
 @Slf4j
 @Component
 public class AccountRealm extends AuthorizingRealm {
-
-    @Autowired
-    private JwtUtils jwtUtils;
 
     @Autowired
     private UserRoleEntityService userRoleEntityService;
@@ -75,8 +71,7 @@ public class AccountRealm extends AuthorizingRealm {
 
         JwtToken jwt = (JwtToken) token;
 
-        String userId = jwtUtils.getClaimByToken((String) jwt.getPrincipal()).getSubject();
-
+        String userId = jwt.uid();
         QueryWrapper<UserInfo> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("uuid", userId)
                 .select("uuid", "username", "nickname", "realname", "title_name", "title_color", "avatar", "status");

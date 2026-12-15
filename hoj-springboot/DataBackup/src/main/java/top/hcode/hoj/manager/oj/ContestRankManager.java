@@ -9,7 +9,7 @@ import top.hcode.hoj.pojo.entity.contest.Contest;
 import top.hcode.hoj.pojo.vo.ACMContestRankVO;
 import top.hcode.hoj.pojo.vo.OIContestRankVO;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -238,11 +238,9 @@ public class ContestRankManager {
     private <T> Page<T> getPagingRankList(List<T> rankList, int currentPage, int limit) {
         Page<T> page = new Page<>(currentPage, limit);
         int count = rankList.size();
-        List<T> pageList = new ArrayList<>();
-        int currId = currentPage > 1 ? (currentPage - 1) * limit : 0;
-        for (int i = 0; i < limit && i < count - currId; i++) {
-            pageList.add(rankList.get(currId + i));
-        }
+        int start = (int) Math.min(count, (currentPage - 1L) * limit);
+        int end = start + Math.min(limit, count - start);
+        List<T> pageList = new ArrayList<>(rankList.subList(start, end));
         page.setSize(limit);
         page.setCurrent(currentPage);
         page.setTotal(count);
@@ -251,15 +249,13 @@ public class ContestRankManager {
     }
 
     private String getUserRankShowName(String contestRankShowName, String username, String realName, String nickname) {
-        switch (contestRankShowName) {
-            case "username":
-                return username;
-            case "realname":
-                return realName;
-            case "nickname":
-                return nickname;
+        if ("realname".equals(contestRankShowName) && StrUtil.isNotBlank(realName)) {
+            return realName;
         }
-        return null;
+        if ("nickname".equals(contestRankShowName) && StrUtil.isNotBlank(nickname)) {
+            return nickname;
+        }
+        return username;
     }
 
     private boolean filterBySchoolORRankShowName(String keyword, String school, String rankShowName) {

@@ -1,5 +1,6 @@
 package top.hcode.hoj.judge;
 
+import top.hcode.hoj.JudgeTrace;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.file.FileReader;
 import cn.hutool.core.io.file.FileWriter;
@@ -14,7 +15,7 @@ import top.hcode.hoj.common.exception.SystemError;
 import top.hcode.hoj.dao.JudgeCaseEntityService;
 import top.hcode.hoj.dao.JudgeEntityService;
 import top.hcode.hoj.judge.entity.LanguageConfig;
-import top.hcode.hoj.judge.entity.Pair_;
+import top.hcode.hoj.pojo.bo.Pair_;
 import top.hcode.hoj.pojo.dto.TestJudgeReq;
 import top.hcode.hoj.pojo.dto.TestJudgeRes;
 import top.hcode.hoj.pojo.entity.judge.Judge;
@@ -23,7 +24,7 @@ import top.hcode.hoj.pojo.entity.problem.Problem;
 import top.hcode.hoj.util.Constants;
 import top.hcode.hoj.util.JudgeUtils;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.io.File;
 import java.util.*;
 
@@ -46,20 +47,31 @@ public class JudgeStrategy {
     @Resource
     private JudgeRun judgeRun;
 
-    public HashMap<String, Object> judge(Problem problem, Judge judge) {
+    @Resource
+    private ExecutablePool executables;
+
+    public HashMap<String, Object> judge(Problem problem, Judge judge, List<JudgeCase> output, String compilerScope) {
 
         HashMap<String, Object> result = new HashMap<>();
         // 编译好的临时代码文件id
         String userFileId = null;
+        ExecutablePool.Lease executable = null;
+        boolean completed = false;
         try {
             // 对用户源代码进行编译 获取tmpfs中的fileId
             LanguageConfig languageConfig = languageConfigLoader.getLanguageConfigByName(judge.getLanguage());
             // 有的语言可能不支持编译, 目前有js、php不支持编译
             if (languageConfig.getCompileCommand() != null) {
-                userFileId = Compiler.compile(languageConfig,
-                        judge.getCode(),
-                        judge.getLanguage(),
-                        JudgeUtils.getProblemExtraFileMap(problem, "user"));
+                long compileStart = System.nanoTime();
+                ExecutablePool.Key key = executables.key(compilerScope, judge, problem, languageConfig);
+                try {
+                    executable = executables.acquire(key, () -> Compiler.compile(languageConfig, judge.getCode(),
+                            judge.getLanguage(), JudgeUtils.getProblemExtraFileMap(problem, "user")));
+                    userFileId = executable.file();
+                } finally {
+                    JudgeTrace.stage(judge.getSubmitId(), "compile", compileStart,
+                            userFileId == null ? "failed" : executable.reused() ? "reused" : "ok");
+                }
             }
             // 测试数据文件所在文件夹
             String testCasesDir = Constants.JudgeDir.TEST_CASE_DIR.getContent() + File.separator + "problem_" + problem.getId();
@@ -80,28 +92,31 @@ public class JudgeStrategy {
                 return result;
             }
             // 更新状态为评测数据中
-            UpdateWrapper<Judge> judgeUpdateWrapper = new UpdateWrapper<>();
-            judgeUpdateWrapper.set("status", Constants.Judge.STATUS_JUDGING.getStatus())
-                    .eq("submit_id", judge.getSubmitId());
-            judgeEntityService.update(judgeUpdateWrapper);
+            if (output == null) {
+                judgeEntityService.update(new UpdateWrapper<Judge>()
+                        .set("status", Constants.Judge.STATUS_JUDGING.getStatus())
+                        .eq("submit_id", judge.getSubmitId()));
+            }
 
             // 获取题目数据的评测模式
             String infoJudgeCaseMode = testCasesInfo.getStr("judgeCaseMode", Constants.JudgeCaseMode.DEFAULT.getMode());
             String judgeCaseMode = getFinalJudgeCaseMode(problem.getType(), problem.getJudgeCaseMode(), infoJudgeCaseMode);
 
             // 开始测试每个测试点
-            List<JSONObject> allCaseResultList = judgeRun.judgeAllCase(judge.getSubmitId(),
-                    problem,
-                    judge.getLanguage(),
-                    testCasesDir,
-                    testCasesInfo,
-                    userFileId,
-                    judge.getCode(),
-                    false,
-                    judgeCaseMode);
+            long runStart = System.nanoTime();
+            List<JSONObject> allCaseResultList = null;
+            try {
+                allCaseResultList = judgeRun.judgeAllCase(judge.getSubmitId(),
+                        problem, judge.getLanguage(), testCasesDir, testCasesInfo,
+                        userFileId, judge.getCode(), false, judgeCaseMode);
+            } finally {
+                JudgeTrace.stage(judge.getSubmitId(), "cases", runStart, allCaseResultList == null ? "failed" : "ok");
+            }
 
             // 对全部测试点结果进行评判,获取最终评判结果
-            return getJudgeInfo(allCaseResultList, problem, judge, judgeCaseMode);
+            result = getJudgeInfo(allCaseResultList, problem, judge, judgeCaseMode, output);
+            completed = !Objects.equals(result.get("code"), Constants.Judge.STATUS_SYSTEM_ERROR.getStatus());
+            return result;
         } catch (SystemError systemError) {
             result.put("code", Constants.Judge.STATUS_SYSTEM_ERROR.getStatus());
             result.put("errMsg", "Oops, something has gone wrong with the judgeServer. Please report this to administrator.");
@@ -136,10 +151,7 @@ public class JudgeStrategy {
                     e);
         } finally {
 
-            // 删除tmpfs内存中的用户代码可执行文件
-            if (!StringUtils.isEmpty(userFileId)) {
-                SandboxRun.delFile(userFileId);
-            }
+            executables.release(executable, completed);
         }
         return result;
     }
@@ -352,13 +364,13 @@ public class JudgeStrategy {
     public HashMap<String, Object> getJudgeInfo(List<JSONObject> testCaseResultList,
                                                 Problem problem,
                                                 Judge judge,
-                                                String judgeCaseMode) {
+                                                String judgeCaseMode, List<JudgeCase> output) {
 
         boolean isACM = Objects.equals(problem.getType(), Constants.Contest.TYPE_ACM.getCode());
 
-        List<JSONObject> errorTestCaseList = new LinkedList<>();
+        List<JSONObject> errorTestCaseList = new ArrayList<>();
 
-        List<JudgeCase> allCaseResList = new LinkedList<>();
+        List<JudgeCase> allCaseResList = new ArrayList<>(testCaseResultList.size());
 
         // 记录所有测试点的结果
         testCaseResultList.forEach(jsonObject -> {
@@ -417,8 +429,9 @@ public class JudgeStrategy {
         });
 
         // 更新到数据库
-        boolean addCaseRes = JudgeCaseEntityService.saveBatch(allCaseResList);
-        if (!addCaseRes) {
+        if (output != null) {
+            output.addAll(allCaseResList);
+        } else if (!JudgeCaseEntityService.saveBatch(allCaseResList)) {
             log.error("题号为：" + problem.getId() + "，提交id为：" + judge.getSubmitId() + "的各个测试数据点的结果更新到数据库操作失败");
         }
 

@@ -326,59 +326,48 @@
               </el-tooltip>
             </el-form-item>
           </el-col>
+        </el-row>
 
-          <el-col
-            :md="8"
-            :xs="24"
+        <div class="contest-access-options">
+          <el-form-item
+            :label="$t('m.Contest_Auth')"
+            required
           >
-            <el-form-item
-              :label="$t('m.Contest_Auth')"
-              required
-            >
-              <el-select v-model="contest.auth">
-                <el-option
-                  :label="$t('m.Public')"
-                  :value="0"
-                ></el-option>
-                <el-option
-                  :label="$t('m.Private')"
-                  :value="1"
-                ></el-option>
-                <el-option
-                  :label="$t('m.Protected')"
-                  :value="2"
-                ></el-option>
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col
-            :md="8"
-            :xs="24"
+            <el-select v-model="contest.auth">
+              <el-option
+                :label="$t('m.Public')"
+                :value="0"
+              ></el-option>
+              <el-option
+                :label="$t('m.Private')"
+                :value="1"
+              ></el-option>
+              <el-option
+                :label="$t('m.Protected')"
+                :value="2"
+              ></el-option>
+            </el-select>
+          </el-form-item>
+          <el-form-item
+            :label="$t('m.Contest_Password')"
+            v-show="contest.auth != 0"
+            :required="contest.auth != 0"
           >
-            <el-form-item
-              :label="$t('m.Contest_Password')"
-              v-show="contest.auth != 0"
-              :required="contest.auth != 0"
-            >
-              <el-input
-                v-model="contest.pwd"
-                :placeholder="$t('m.Contest_Password')"
-              ></el-input>
-            </el-form-item>
-          </el-col>
-          <el-col
-            :md="8"
-            :xs="24"
+            <el-input
+              v-model="contest.pwd"
+              :placeholder="$t('m.Contest_Password')"
+            ></el-input>
+          </el-form-item>
+          <el-form-item
+            :label="$t('m.Account_Limit')"
+            v-show="contest.auth != 0"
+            :required="contest.auth != 0"
           >
-            <el-form-item
-              :label="$t('m.Account_Limit')"
-              v-show="contest.auth != 0"
-              :required="contest.auth != 0"
-            >
-              <el-switch v-model="contest.openAccountLimit"> </el-switch>
-            </el-form-item>
-          </el-col>
+            <el-switch v-model="contest.openAccountLimit"> </el-switch>
+          </el-form-item>
+        </div>
 
+        <el-row>
           <template v-if="contest.openAccountLimit">
             <el-form :model="formRule">
               <el-col
@@ -1033,5 +1022,17 @@ export default {
 }
 .input-new-star-user {
   width: 200px;
+}
+
+.contest-access-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+@media (max-width: 991px) {
+  .contest-access-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

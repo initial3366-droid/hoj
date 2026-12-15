@@ -15,6 +15,7 @@ import java.util.HashMap;
  * @Description:
  */
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="spring.cloud.nacos.discovery.enabled", matchIfMissing=true, havingValue="true")
 public class NacosConfig {
 
     private static final int cpuNum = Runtime.getRuntime().availableProcessors();
@@ -68,7 +69,7 @@ public class NacosConfig {
         }
         nacosDiscoveryProperties.setPort(port);
 
-        nacosDiscoveryProperties.setService("hoj-judge-server");
+        nacosDiscoveryProperties.setService("hoj-judgeserver");
         return nacosDiscoveryProperties;
     }
 

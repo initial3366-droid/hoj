@@ -161,7 +161,7 @@ CREATE TABLE `contest` (
   `allow_end_submit` tinyint(1) DEFAULT '0' COMMENT '是否允许比赛结束后进行提交',
   `gmt_create` datetime DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`,`uid`),
+  PRIMARY KEY (`id`),
   KEY `uid` (`uid`),
   CONSTRAINT `contest_ibfk_1` FOREIGN KEY (`uid`) REFERENCES `user_info` (`uuid`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `contest_ibfk_2` FOREIGN KEY (`gid`) REFERENCES `group` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
@@ -234,7 +234,7 @@ CREATE TABLE `contest_problem` (
   `color` varchar(255) DEFAULT NULL COMMENT '气球颜色',
   `gmt_create` datetime DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`,`cid`,`pid`),
+  PRIMARY KEY (`id`),
   UNIQUE KEY `display_id` (`display_id`,`cid`,`pid`),
   KEY `contest_problem_ibfk_1` (`cid`),
   KEY `contest_problem_ibfk_2` (`pid`),
@@ -440,7 +440,9 @@ CREATE TABLE `judge` (
   `is_manual` tinyint(1) DEFAULT '0' COMMENT '是否为人工评测',
   `gmt_create` datetime DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`submit_id`,`pid`,`display_pid`,`uid`,`cid`),
+  PRIMARY KEY (`submit_id`),
+  KEY idx_judge_daily (gmt_create, status),
+  KEY idx_judge_feed (cid, cpid, gid, submit_time, submit_id),
   KEY `pid` (`pid`),
   KEY `uid` (`uid`),
   KEY `username` (`username`),
@@ -449,6 +451,31 @@ CREATE TABLE `judge` (
   CONSTRAINT `judge_ibfk_3` FOREIGN KEY (`username`) REFERENCES `user_info` (`username`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `judge_ibfk_4` FOREIGN KEY (`gid`) REFERENCES `group` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8;
+
+DROP TABLE IF EXISTS judge_task;
+DROP TABLE IF EXISTS contest_rank_revision;
+-- Apply once before enabling durable judging. Re-running preserves in-flight jobs.
+CREATE TABLE IF NOT EXISTS judge_task (
+  submit_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  generation INT NOT NULL,
+  contest TINYINT NOT NULL,
+  trace_id CHAR(32) NOT NULL,
+  state VARCHAR(12) NOT NULL DEFAULT 'READY',
+  attempt INT NOT NULL DEFAULT 0,
+  node_id INT NULL,
+  lease_id CHAR(32) NULL,
+  lease_until DATETIME(3) NULL,
+  next_run_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  error_type VARCHAR(64) NULL,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  INDEX ready_queue (state, contest, next_run_at, submit_id),
+  INDEX expired_leases (state, lease_until)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS contest_rank_revision (
+  cid BIGINT UNSIGNED PRIMARY KEY,
+  revision BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 /*Table structure for table `judge_case` */
 
@@ -570,7 +597,7 @@ CREATE TABLE `problem` (
   `gmt_modified` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `author` (`author`),
-  KEY `problem_id` (`problem_id`),
+  UNIQUE KEY `problem_id` (`problem_id`),
   CONSTRAINT `problem_ibfk_1` FOREIGN KEY (`author`) REFERENCES `user_info` (`username`) ON DELETE NO ACTION ON UPDATE CASCADE,
   CONSTRAINT `problem_ibfk_2` FOREIGN KEY (`gid`) REFERENCES `group` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=1000 DEFAULT CHARSET=utf8;
@@ -746,6 +773,7 @@ CREATE TABLE `user_acproblem` (
   `gmt_create` datetime DEFAULT CURRENT_TIMESTAMP,
   `gmt_modified` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  KEY idx_ac_recent (gmt_create, uid, pid),
   KEY `submit_id` (`submit_id`),
   KEY `uid` (`uid`),
   KEY `pid` (`pid`),
@@ -1225,3 +1253,13 @@ insert  into `user_info`(`uuid`,`username`,`password`,`gmt_create`,`gmt_modified
 insert  into `user_record`(`uid`,`gmt_create`,`gmt_modified`) values('1',NOW(),NOW());
 
 insert  into `user_role`(`uid`,`role_id`,`gmt_create`,`gmt_modified`) values('1',00000000000000001000,NOW(),NOW());
+-- Team awards displayed on the home page.
+CREATE TABLE IF NOT EXISTS `team_award` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `competition_name` varchar(200) NOT NULL,
+  `award_name` varchar(100) NOT NULL,
+  `award_date` date NOT NULL,
+  `members` json NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_team_award_timeline` (`award_date`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

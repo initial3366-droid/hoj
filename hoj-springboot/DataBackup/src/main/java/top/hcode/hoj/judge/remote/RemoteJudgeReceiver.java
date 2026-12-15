@@ -25,7 +25,7 @@ import top.hcode.hoj.pojo.entity.judge.RemoteJudgeAccount;
 import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.utils.RedisUtils;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -201,7 +201,7 @@ public class RemoteJudgeReceiver extends AbstractReceiver {
             QueryWrapper<RemoteJudgeAccount> queryWrapper = new QueryWrapper<>();
             queryWrapper.eq("oj", Constants.RemoteOJ.POJ.getName())
                     .eq("username", judge.getVjudgeUsername());
-            int count = remoteJudgeAccountEntityService.count(queryWrapper);
+            int count = Math.toIntExact(remoteJudgeAccountEntityService.count(queryWrapper));
             if (count == 0) {
                 // poj以往的账号丢失了，那么只能重新从头到尾提交
                 isHasSubmitIdRemoteReJudge = false;

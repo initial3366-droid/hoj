@@ -153,6 +153,7 @@ export const m = {
   // /views/oj/user/UserHome.vue
   Recent_login_time: 'Recently launched：',
   Not_set_yet: 'This guy is lazy. He doesn\'t write anything.',
+  UserHome_Class: 'Class',
   UserHome_Solved: 'Solved',
   UserHome_Submissions: 'Submissions',
   UserHome_Score: 'Score',
@@ -204,6 +205,7 @@ export const m = {
   // /views/oj/Home.vue
   Welcome_to: 'Welcome to ',
   Recent_7_Days_AC_Rank: 'Rank: Accepted In The Last Week',
+  Weekly_Rank_Solved: 'Solved',
   Other_OJ_Contest: 'Other Online Judge Contest',
   Latest_Problem: 'Latest Problem',
   Supported_Remote_Online_Judge: 'Supported Remote Online Judge',

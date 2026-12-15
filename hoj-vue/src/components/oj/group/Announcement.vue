@@ -47,7 +47,7 @@
                 </span>
                 <span class="creator">
                   <i class="el-icon-user"></i>
-                  {{ announcement.username }}
+                  {{ announcement.authorRealName | authorName }}
                 </span>
               </div>
             </div>

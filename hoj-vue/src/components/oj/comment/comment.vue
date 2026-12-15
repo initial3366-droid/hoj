@@ -183,12 +183,12 @@
             class="user-info"
           >
             <avatar
-              :username="item.fromName"
+              :username="item.fromRealName | authorName"
               :inline="true"
               :size="38"
               color="#FFF"
               :src="item.fromAvatar"
-              :title="item.fromName"
+              :title="item.fromRealName | authorName"
             ></avatar>
           </span>
           <div class="right">
@@ -197,8 +197,8 @@
                 style="margin-right:3px;vertical-align: middle;"
                 class="user-info"
                 @click="getInfoByUsername(item.fromUid, item.fromName)"
-                :title="item.fromName"
-                >{{ item.fromName }}</span
+                :title="item.fromRealName | authorName"
+                >{{ item.fromRealName | authorName }}</span
               >
               <span v-if="item.fromTitleName" style="margin-right: 4px;">
                 <el-tag effect="dark" size="small" :color="item.fromTitleColor">
@@ -270,11 +270,11 @@
               <div class="reply-content">
                 <span
                   class="from-name"
-                  :title="reply.fromName"
+                  :title="reply.fromRealName | authorName"
                   @click="getInfoByUsername(reply.fromUid, reply.fromName)"
                 >
                   <avatar
-                    :username="reply.fromName"
+                    :username="reply.fromRealName | authorName"
                     :inline="true"
                     :size="25"
                     class="user-avatar"
@@ -282,7 +282,7 @@
                     :src="reply.fromAvatar"
                   ></avatar>
                   <span style="vertical-align: middle;">{{
-                    reply.fromName
+                    reply.fromRealName | authorName
                   }}</span>
                 </span>
                 <span
@@ -313,9 +313,9 @@
                 <span class="reply-text">{{ $t('m.Reply') }}</span>
                 <span
                   class="to-name"
-                  :title="reply.toName"
+                  :title="reply.toRealName | authorName"
                   @click="getInfoByUsername(reply.toUid, reply.toName)"
-                  >@{{ reply.toName }}</span
+                  >@{{ reply.toRealName | authorName }}</span
                 >
               </div>
               <div style="padding: 8px 0;margin-left: 34px;">
@@ -754,7 +754,7 @@ export default {
     showCommentInput(item, reply) {
       this.replyInputComment = '';
       if (reply) {
-        this.replyPlaceholder = '@' + reply.fromName;
+        this.replyPlaceholder = '@' + ((reply.fromRealName || '').trim() || '—');
         // 对当前需要回复评论对象进行赋值
         this.replyObj.commentId = item.id;
         this.replyObj.toUid = reply.fromUid;

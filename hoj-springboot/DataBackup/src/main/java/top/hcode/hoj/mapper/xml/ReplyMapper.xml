@@ -3,12 +3,12 @@
 <mapper namespace="top.hcode.hoj.mapper.ReplyMapper">
 
     <select id="getAllReplyByCommentId" resultType="top.hcode.hoj.pojo.vo.ReplyVO">
-        select r.*,u.title_name as from_title_name,u.title_color as from_title_color
-        from reply r,user_info u
+        select r.*,u.title_name as from_title_name,u.title_color AS from_title_color, u.realname AS from_real_name, recipient.realname AS to_real_name
+        FROM reply r JOIN user_info u ON u.uuid = r.from_uid
+        LEFT JOIN user_info recipient ON recipient.uuid = r.to_uid
         <where>
             r.comment_id = #{commentId}
             and r.status = 0
-            and r.from_uid = u.uuid
             <if test="myAndAdminUidList!=null">
                 and r.from_uid in
                 <foreach collection="myAndAdminUidList" item="uid" open="(" separator="," close=")">

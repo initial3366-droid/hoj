@@ -27,6 +27,9 @@
           <el-menu-item index="/admin/user">{{
             $t('m.User_Admin')
           }}</el-menu-item>
+          <el-menu-item index="/admin/team-awards">{{
+            $t('m.Team_Award_Admin')
+          }}</el-menu-item>
           <el-menu-item index="/admin/announcement">{{
             $t('m.Announcement_Admin')
           }}</el-menu-item>
@@ -232,6 +235,16 @@
               active-class="mobile-menu-active"
             >
               <mu-list-item-title>{{ $t('m.User_Admin') }}</mu-list-item-title>
+            </mu-list-item>
+            <mu-list-item
+              button
+              :ripple="false"
+              slot="nested"
+              to="/admin/team-awards"
+              @click="opendrawer = !opendrawer"
+              active-class="mobile-menu-active"
+            >
+              <mu-list-item-title>{{ $t('m.Team_Award_Admin') }}</mu-list-item-title>
             </mu-list-item>
             <mu-list-item
               button
@@ -503,31 +516,6 @@
       <transition name="fadeInUp" mode="out-in">
         <router-view></router-view>
       </transition>
-      <div class="footer">
-        Powered by
-        <a
-          :href="websiteConfig.projectUrl"
-          style="color:#1E9FFF"
-          target="_blank"
-          >{{ websiteConfig.projectName }}</a
-        >
-        <span style="margin-left:10px">
-          <el-dropdown @command="changeWebLanguage" placement="top">
-            <span class="el-dropdown-link" style="font-size:14px">
-              <i class="fa fa-globe" aria-hidden="true">
-                {{ getLanguageLabelByValue(this.webLanguage) }}</i
-              ><i class="el-icon-arrow-up el-icon--right"></i>
-            </span>
-            <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item 
-                  v-for="(lang, index) in languages"
-                  :key="index"
-                  :command="lang.value">{{ lang.label }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </el-dropdown>
-        </span>
-      </div>
     </div>
 
     <el-dialog title="Latex Editor" :visible.sync="katexVisible" width="350px">
@@ -540,13 +528,12 @@
 import { mapGetters } from 'vuex';
 const KatexEditor = () => import('@/components/admin/KatexEditor.vue');
 import api from '@/common/api';
+import { SITE_LOGO_URL } from '@/common/logo';
 import mMessage from '@/common/message';
 import Avatar from 'vue-avatar';
-import { languages, getLangLabelByValue } from '@/i18n';
 export default {
   name: 'app',
   mounted() {
-    this.languages = languages;
     this.currentPath = this.$route.path;
     this.getBreadcrumb();
     window.onresize = () => {
@@ -563,8 +550,7 @@ export default {
       mobileNar: false,
       currentPath: '',
       routeList: [],
-      imgUrl: require('@/assets/backstage.png'),
-      languages:[]
+      imgUrl: SITE_LOGO_URL,
     };
   },
   components: {
@@ -596,9 +582,6 @@ export default {
     changeWebLanguage(language) {
       this.$store.commit('changeWebLanguage', { language: language });
     },
-    getLanguageLabelByValue(value){
-      return getLangLabelByValue(value);
-    }
   },
   computed: {
     ...mapGetters([
@@ -642,10 +625,10 @@ export default {
   cursor: pointer;
 }
 .vertical_menu .logo img {
-  background-color: #fff;
-  border: 3px solid #fff;
-  width: 110px;
-  height: 110px;
+  width: 139px;
+  max-width: 100%;
+  height: 50px;
+  object-fit: scale-down;
 }
 .fa-size {
   text-align: center;
@@ -690,11 +673,6 @@ img {
   line-height: 50px;
   height: 50px;
   background: #f9fafc;
-}
-.footer {
-  margin: 15px;
-  text-align: center;
-  font-size: small;
 }
 @media screen and (max-width: 992px) {
   .content-app {

@@ -1,16 +1,19 @@
 package top.hcode.hoj.dao.contest;
 
 import top.hcode.hoj.pojo.entity.contest.ContestExplanation;
-import com.baomidou.mybatisplus.extension.service.IService;
+import top.hcode.hoj.mapper.ContestExplanationMapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.stereotype.Service;
 
 /**
  * <p>
- *  服务类
+ *  服务实现类
  * </p>
  *
  * @author Himit_ZH
  * @since 2020-10-23
  */
-public interface ContestExplanationEntityService extends IService<ContestExplanation> {
+@Service
+public class ContestExplanationEntityService extends ServiceImpl<ContestExplanationMapper, ContestExplanation> {
 
 }

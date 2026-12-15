@@ -1,6 +1,7 @@
 package top.hcode.hoj.controller.file;
 
 
+import top.hcode.hoj.manager.file.ContestFileManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -9,9 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import top.hcode.hoj.common.exception.StatusFailException;
 import top.hcode.hoj.common.exception.StatusForbiddenException;
-import top.hcode.hoj.service.file.ContestFileService;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.*;
 
 /**
@@ -24,7 +24,7 @@ import java.io.*;
 public class ContestFileController {
 
     @Autowired
-    private ContestFileService contestFileService;
+    private ContestFileManager contestFileManager;
 
 
     @GetMapping("/download-contest-rank")
@@ -34,7 +34,7 @@ public class ContestFileController {
                                     @RequestParam(value = "removeStar", defaultValue = "false") Boolean removeStar,
                                     @RequestParam(value = "containEnd", defaultValue = "false") Boolean isContainsAfterContestJudge,
                                     HttpServletResponse response) throws StatusFailException, IOException, StatusForbiddenException {
-        contestFileService.downloadContestRank(cid, forceRefresh, removeStar, isContainsAfterContestJudge, response);
+        contestFileManager.downloadContestRank(cid, forceRefresh, removeStar, isContainsAfterContestJudge, response);
     }
 
     @GetMapping("/download-contest-ac-submission")
@@ -43,15 +43,14 @@ public class ContestFileController {
                                             @RequestParam(value = "excludeAdmin", defaultValue = "false") Boolean excludeAdmin,
                                             @RequestParam(value = "splitType", defaultValue = "user") String splitType,
                                             HttpServletResponse response) throws StatusFailException, StatusForbiddenException {
-
-        contestFileService.downloadContestACSubmission(cid, excludeAdmin, splitType, response);
+        contestFileManager.downloadContestACSubmission(cid, excludeAdmin, splitType, response);
     }
 
 
     @GetMapping("/download-contest-print-text")
     @RequiresAuthentication
     public void downloadContestPrintText(@RequestParam("id") Long id, HttpServletResponse response) throws StatusForbiddenException {
-        contestFileService.downloadContestPrintText(id, response);
+        contestFileManager.downloadContestPrintText(id, response);
     }
 
 

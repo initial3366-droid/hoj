@@ -6,7 +6,7 @@ package top.hcode.hoj.shiro;
  */
 public class ShiroConstant {
 
-    public final static String SHIRO_TOKEN_KEY = "shiro:token-key:uid:";
+    public final static String SHIRO_TOKEN_KEY = "shiro:session:v2:uid:";
 
     public final static String SHIRO_TOKEN_REFRESH = "shiro:token-refresh:uid:";
 

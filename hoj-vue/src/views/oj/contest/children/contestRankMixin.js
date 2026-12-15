@@ -3,15 +3,22 @@ import { mapGetters, mapState } from 'vuex'
 import { CONTEST_STATUS, buildContestRankConcernedKey } from '@/common/constants'
 import storage from '@/common/storage';
 export default {
+  data() {
+    return { loadingRank: false, rankRequest: 0, rankPending: false }
+  },
+  watch: {
+    isContainsAfterContestJudge () {
+      this.$store.dispatch('getContestProblems').catch(() => {})
+      this.getContestRankData(this.page)
+    }
+  },
   methods: {
     initConcernedList(){
       let key = buildContestRankConcernedKey(this.$route.params.contestID);
       this.concernedList = storage.get(key) || [];
     },
     getContestRankData (page = 1, refresh = false) {
-      if (this.showChart && !refresh) {
-        this.$refs.chart.showLoading({maskColor: 'rgba(250, 250, 250, 0.8)'})
-      }
+      const request = ++this.rankRequest
       let data = {
         currentPage:page,
         limit: this.limit,
@@ -22,25 +29,31 @@ export default {
         keyword: this.keyword == null? null: this.keyword.trim(),
         containsEnd: this.isContainsAfterContestJudge,
       }
-      api.getContestRank(data).then(res => {
-        if (this.showChart && !refresh) {
-          this.$refs.chart.hideLoading()
-        }
-        this.total = res.data.data.total
+      this.rankPending = true
+      if (!refresh) this.loadingRank = true
+      return api.getContestRank(data).then(({ data: { data: rank } }) => {
+        if (request !== this.rankRequest || data.cid !== this.$route.params.contestID) return
+        this.total = rank.total
+        this.applyToTable(rank.records)
         if (page === 1) {
-          this.applyToChart(res.data.data.records)
+          this.applyToChart(rank.records)
         }
-        this.applyToTable(res.data.data.records)
+      }, () => {
+        // The API client displays request errors.
+      }).finally(() => {
+        if (request !== this.rankRequest) return
+        this.rankPending = false
+        this.loadingRank = false
       })
     },
     handleAutoRefresh (status) {
-      if (status == true) {
+      clearInterval(this.refreshFunc)
+      if (status) {
         this.refreshFunc = setInterval(() => {
-          this.$store.dispatch('getContestProblems');
+          if (this.rankPending) return
+          this.$store.dispatch('getContestProblems').catch(() => {});
           this.getContestRankData(this.page, true);
         }, 10000)
-      } else {
-        clearInterval(this.refreshFunc)
       }
     },
     updateConcernedList(uid, isConcerned){
@@ -115,6 +128,7 @@ export default {
     }
   },
   beforeDestroy () {
+    this.rankRequest++
     clearInterval(this.refreshFunc)
   }
 }

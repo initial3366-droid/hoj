@@ -152,6 +152,7 @@ export const m = {
   // /views/oj/user/UserHome.vue
   Recent_login_time: '最終ログイン時間：',
   Not_set_yet: 'この人は怠け者で、何も書いていません…',
+  UserHome_Class: 'クラス',
   UserHome_Solved: '解決済み',
   UserHome_Submissions: '総提出数',
   UserHome_Score: 'OIスコア',
@@ -204,6 +205,7 @@ export const m = {
   // /views/oj/Home.vue
   Welcome_to: 'へようこそ ',
   Recent_7_Days_AC_Rank: '過去1週間のACランキング',
+  Weekly_Rank_Solved: '正解数',
   Other_OJ_Contest: '他のOJの最近のコンテスト',
   Latest_Problem: '最新問題',
   Supported_Remote_Online_Judge: 'サポートされているリモートオンラインジャッジ',

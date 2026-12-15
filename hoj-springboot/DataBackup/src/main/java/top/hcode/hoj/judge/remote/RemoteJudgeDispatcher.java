@@ -1,6 +1,7 @@
 package top.hcode.hoj.judge.remote;
 
 
+import top.hcode.hoj.submission.AfterCommit;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,10 @@ public class RemoteJudgeDispatcher {
     private String judgeToken;
 
     public void sendTask(Long judgeId, Long pid, String remoteJudgeProblem, Boolean isContest, Boolean isHasSubmitIdRemoteReJudge) {
+        AfterCommit.run(() -> publish(judgeId,pid,remoteJudgeProblem,isContest,isHasSubmitIdRemoteReJudge));
+    }
+
+    private void publish(Long judgeId, Long pid, String remoteJudgeProblem, Boolean isContest, Boolean isHasSubmitIdRemoteReJudge) {
         JSONObject task = new JSONObject();
         task.set("judgeId", judgeId);
         task.set("remoteJudgeProblem", remoteJudgeProblem);

@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -32,6 +33,8 @@ import top.hcode.hoj.utils.RedisUtils;
 import top.hcode.hoj.validator.ContestValidator;
 import top.hcode.hoj.validator.GroupValidator;
 
+import top.hcode.hoj.utils.LanguageOrder;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +45,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class ContestManager {
+
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
 
     @Autowired
     private ContestEntityService contestEntityService;
@@ -223,67 +229,32 @@ public class ContestManager {
         // 获取本场比赛的状态
         Contest contest = contestEntityService.getById(cid);
 
-        List<String> groupRootUidList = null;
-        if (contest.getIsGroup() && contest.getGid() != null) {
-            groupRootUidList = groupMemberEntityService.getGroupRootUidList(contest.getGid());
+        if (contest == null) {
+            throw new StatusFailException("访问错误：该比赛不存在！");
         }
 
-        isContainsContestEndJudge = Objects.equals(contest.getAllowEndSubmit(), true) && isContainsContestEndJudge;
-
-
-        if (userRolesVo == null){ // 如果访问者没登录
-            if (Objects.equals(contest.getOpenRank(), true)  // 比賽開放赛外榜单
-                    && contest.getStatus().intValue() != Constants.Contest.STATUS_SCHEDULED.getCode()){
-                return contestProblemEntityService.getContestProblemList(cid,
-                        contest.getStartTime(),
-                        contest.getEndTime(),
-                        Objects.equals(contest.getSealRank(), true) ? contest.getSealRankTime() : null,
-                        false,
-                        contest.getAuthor(),
-                        groupRootUidList,
-                        isContainsContestEndJudge);
-            }else{
-                // 比赛没有开启赛外榜单，同时访问者也没登录，则不允许访问比赛题目数据
+        boolean publicBoard = Boolean.TRUE.equals(contest.getOpenRank())
+                && !Objects.equals(contest.getStatus(), Constants.Contest.STATUS_SCHEDULED.getCode());
+        boolean isRoot = userRolesVo != null && SecurityUtils.getSubject().hasRole("root");
+        if (!publicBoard) {
+            if (userRolesVo == null) {
                 throw new StatusForbiddenException("请您先登录！");
             }
-        }
-
-        // 超级管理员或者该比赛的创建者，则为比赛管理者
-        boolean isRoot = SecurityUtils.getSubject().hasRole("root");
-
-        if (!Objects.equals(contest.getOpenRank(), true)) { // 当比賽没有開放赛外榜单，需要鉴权
-            // 需要对该比赛做判断，是否处于开始或结束状态才可以获取题目列表，同时若是私有赛需要判断是否已注册（比赛管理员包括超级管理员可以直接获取）
             contestValidator.validateContestAuth(contest, userRolesVo, isRoot);
         }
 
-        List<ContestProblemVO> contestProblemList;
-        boolean isAdmin = isRoot
-                || contest.getAuthor().equals(userRolesVo.getUsername())
-                || (contest.getIsGroup() && groupValidator.isGroupRoot(userRolesVo.getUid(), contest.getGid()));
-
-
-        // 如果比赛开启封榜
-        if (contestValidator.isSealRank(userRolesVo.getUid(), contest, true, isRoot)) {
-            contestProblemList = contestProblemEntityService.getContestProblemList(cid,
-                    contest.getStartTime(),
-                    contest.getEndTime(),
-                    contest.getSealRankTime(),
-                    isAdmin,
-                    contest.getAuthor(),
-                    groupRootUidList,
-                    isContainsContestEndJudge);
-        } else {
-            contestProblemList = contestProblemEntityService.getContestProblemList(cid,
-                    contest.getStartTime(),
-                    contest.getEndTime(),
-                    null,
-                    isAdmin,
-                    contest.getAuthor(),
-                    groupRootUidList,
-                    isContainsContestEndJudge);
-        }
-
-        return contestProblemList;
+        boolean groupContest = Boolean.TRUE.equals(contest.getIsGroup()) && contest.getGid() != null;
+        List<String> groupRootUidList = groupContest
+                ? groupMemberEntityService.getGroupRootUidList(contest.getGid()) : null;
+        String uid = userRolesVo == null ? null : userRolesVo.getUid();
+        boolean isAdmin = isRoot || (uid != null && (uid.equals(contest.getUid())
+                || (groupContest && groupValidator.isGroupRoot(uid, contest.getGid()))));
+        boolean sealed = contestValidator.isSealRank(uid, contest, isAdmin, isRoot);
+        boolean includeEnd = Boolean.TRUE.equals(contest.getAllowEndSubmit())
+                && Boolean.TRUE.equals(isContainsContestEndJudge);
+        return contestProblemEntityService.getContestProblemList(cid, contest.getStartTime(),
+                contest.getEndTime(), sealed ? contest.getSealRankTime() : null, isAdmin,
+                contest.getUid(), groupRootUidList, includeEnd);
     }
 
     public List<ProblemFullScreenListVO> getContestFullScreenProblemList(Long cid) throws StatusForbiddenException, StatusFailException {
@@ -417,9 +388,7 @@ public class ContestManager {
         List<Long> lidList = problemLanguageEntityService.list(problemLanguageQueryWrapper)
                 .stream().map(ProblemLanguage::getLid).collect(Collectors.toList());
         Collection<Language> languages = languageEntityService.listByIds(lidList);
-        languages = languages.stream().sorted(Comparator.comparing(Language::getSeq, Comparator.reverseOrder())
-                        .thenComparing(Language::getId))
-                .collect(Collectors.toList());
+        languages = LanguageOrder.forDisplay(languages);
         languages.forEach(language -> {
             languagesStr.add(language.getName());
             tmpMap.put(language.getId(), language.getName());
@@ -457,7 +426,8 @@ public class ContestManager {
             }
         }
         // 将数据统一写入到一个Vo返回数据实体类中
-        return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode);
+        return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode,
+                publicAuthorNames.byUsername(problem.getAuthor()));
     }
 
 

@@ -1,5 +1,8 @@
 package top.hcode.hoj.controller.msg;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.msg.UserMessageManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,9 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.vo.UserMsgVO;
 import top.hcode.hoj.pojo.vo.UserUnreadMsgCountVO;
-import top.hcode.hoj.service.msg.UserMessageService;
 
-import javax.annotation.Resource;
 
 
 /**
@@ -23,8 +24,8 @@ import javax.annotation.Resource;
 @RequestMapping("/api/msg")
 public class UserMessageController {
 
-    @Resource
-    private UserMessageService userMessageService;
+    @Autowired
+    private UserMessageManager userMessageManager;
 
     /**
      * @MethodName getUnreadMsgCount
@@ -35,7 +36,7 @@ public class UserMessageController {
     @RequestMapping(value = "/unread", method = RequestMethod.GET)
     @RequiresAuthentication
     public CommonResult<UserUnreadMsgCountVO> getUnreadMsgCount() {
-        return userMessageService.getUnreadMsgCount();
+        return CommonResult.successResponse(userMessageManager.getUnreadMsgCount());
     }
 
 
@@ -50,7 +51,7 @@ public class UserMessageController {
     @RequiresAuthentication
     public CommonResult<Void> cleanMsg(@RequestParam("type") String type,
                                        @RequestParam(value = "id", required = false) Long id) {
-        return userMessageService.cleanMsg(type, id);
+        return ApiCall.execute(() -> userMessageManager.cleanMsg(type, id));
     }
 
 
@@ -66,7 +67,7 @@ public class UserMessageController {
     @RequiresAuthentication
     public CommonResult<IPage<UserMsgVO>> getCommentMsg(@RequestParam(value = "limit", required = false) Integer limit,
                                                         @RequestParam(value = "currentPage", required = false) Integer currentPage) {
-        return userMessageService.getCommentMsg(limit, currentPage);
+        return CommonResult.successResponse(userMessageManager.getCommentMsg(limit, currentPage));
     }
 
     /**
@@ -81,7 +82,7 @@ public class UserMessageController {
     @RequiresAuthentication
     public CommonResult<IPage<UserMsgVO>> getReplyMsg(@RequestParam(value = "limit", required = false) Integer limit,
                                                       @RequestParam(value = "currentPage", required = false) Integer currentPage) {
-        return userMessageService.getReplyMsg(limit, currentPage);
+        return CommonResult.successResponse(userMessageManager.getReplyMsg(limit, currentPage));
     }
 
 
@@ -97,7 +98,7 @@ public class UserMessageController {
     @RequiresAuthentication
     public CommonResult<IPage<UserMsgVO>> getLikeMsg(@RequestParam(value = "limit", required = false) Integer limit,
                                                      @RequestParam(value = "currentPage", required = false) Integer currentPage) {
-        return userMessageService.getLikeMsg(limit, currentPage);
+        return CommonResult.successResponse(userMessageManager.getLikeMsg(limit, currentPage));
     }
 
 }

@@ -1,6 +1,7 @@
 package top.hcode.hoj.judge;
 
 
+import top.hcode.hoj.JudgeTrace;
 import cn.hutool.core.lang.UUID;
 import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -13,7 +14,7 @@ import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.common.result.ResultStatus;
 import top.hcode.hoj.dao.judge.JudgeEntityService;
 import top.hcode.hoj.dao.judge.JudgeServerEntityService;
-import top.hcode.hoj.dao.judge.impl.RemoteJudgeAccountEntityServiceImpl;
+import top.hcode.hoj.dao.judge.RemoteJudgeAccountEntityService;
 import top.hcode.hoj.pojo.dto.CompileDTO;
 import top.hcode.hoj.pojo.dto.TestJudgeReq;
 import top.hcode.hoj.pojo.dto.TestJudgeRes;
@@ -24,6 +25,8 @@ import top.hcode.hoj.pojo.entity.judge.RemoteJudgeAccount;
 import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.utils.RedisUtils;
 
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,12 +63,12 @@ public class Dispatcher {
     protected final static Integer maxTryNum = 300;
 
     @Autowired
-    private RemoteJudgeAccountEntityServiceImpl remoteJudgeAccountService;
+    private RemoteJudgeAccountEntityService remoteJudgeAccountService;
 
     public CommonResult dispatch(Constants.TaskType taskType, Object data) {
         switch (taskType) {
             case JUDGE:
-                defaultJudge((ToJudgeDTO) data, taskType.getPath());
+                defaultJudge((ToJudgeDTO) data, taskType.getPath(), JudgeTrace.id(null));
                 break;
             case REMOTE_JUDGE:
                 remoteJudge((ToJudgeDTO) data, taskType.getPath());
@@ -87,35 +90,68 @@ public class Dispatcher {
      * @param data
      * @param path
      */
-    public void defaultJudge(ToJudgeDTO data, String path) {
-
+    public void defaultJudge(ToJudgeDTO data, String path, String trace) {
         Long submitId = data.getJudge().getSubmitId();
-        AtomicInteger count = new AtomicInteger(0);
-        String taskKey = UUID.randomUUID().toString() + submitId;
+        long waiting = System.nanoTime();
+        // Only schedule another probe when no node was acquired. A completed HTTP
+        // request must never run again, even if cleanup throws.
+        scheduler.execute(new Runnable() {
+            private int probes;
 
-        Runnable getResultTask = () -> {
-            if (count.get() > maxTryNum) {
-                checkResult(null, submitId);
-                releaseTaskThread(taskKey);
-                return;
-            }
-            count.getAndIncrement();
-            JudgeServer judgeServer = chooseUtils.chooseServer(false);
-            if (judgeServer != null) { // 获取到判题机资源
+            @Override
+            public void run() {
+                JudgeServer node;
+                try {
+                    node = chooseUtils.chooseServer(false);
+                } catch (RuntimeException e) {
+                    JudgeTrace.record(trace, submitId, "selection_error", waiting, e.getClass().getSimpleName());
+                    node = null;
+                }
+                if (node == null) {
+                    if (++probes <= maxTryNum) {
+                        scheduler.schedule(this, 2, TimeUnit.SECONDS);
+                    } else {
+                        JudgeTrace.record(trace, submitId, "capacity", waiting, "timeout");
+                        checkLocalResult(null, submitId);
+                    }
+                    return;
+                }
+                JudgeTrace.record(trace, submitId, "capacity", waiting, "ready");
+                long start = System.nanoTime();
                 CommonResult result = null;
                 try {
-                    result = restTemplate.postForObject("http://" + judgeServer.getUrl() + path, data, CommonResult.class);
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set(JudgeTrace.HEADER, trace);
+                    result = restTemplate.postForObject("http://" + node.getUrl() + path,
+                            new HttpEntity<>(data, headers), CommonResult.class);
+                    JudgeTrace.record(trace, submitId, "http", start, result == null ? "empty" : result.getStatus());
                 } catch (Exception e) {
-                    log.error("[Self Judge] Request the judge server [" + judgeServer.getUrl() + "] error -------------->", e);
+                    JudgeTrace.record(trace, submitId, "http", start, e.getClass().getSimpleName());
+                    log.error("Judge request failed trace={} submit={} type={}", trace, submitId, e.getClass().getName());
                 } finally {
-                    checkResult(result, submitId);
-                    releaseJudgeServer(judgeServer.getId());
-                    releaseTaskThread(taskKey);
+                    try {
+                        checkLocalResult(result, submitId);
+                    } finally {
+                        releaseJudgeServer(node.getId());
+                    }
                 }
             }
-        };
-        ScheduledFuture<?> scheduledFuture = scheduler.scheduleWithFixedDelay(getResultTask, 0, 2, TimeUnit.SECONDS);
-        futureTaskMap.put(taskKey, scheduledFuture);
+        });
+    }
+
+    private void checkLocalResult(CommonResult result, Long submitId) {
+        if (result != null && Integer.valueOf(ResultStatus.SUCCESS.getStatus()).equals(result.getStatus())) {
+            return;
+        }
+        boolean unavailable = result == null || result.getStatus() == null;
+        // A lost HTTP response may follow a successful JudgeServer write.
+        UpdateWrapper<Judge> failure = new UpdateWrapper<>();
+        failure.eq("submit_id", submitId)
+                .eq("status", Constants.Judge.STATUS_PENDING.getStatus())
+                .set("status", unavailable ? Constants.Judge.STATUS_SUBMITTED_FAILED.getStatus()
+                        : Constants.Judge.STATUS_SYSTEM_ERROR.getStatus())
+                .set("error_message", unavailable ? "Judge server unavailable. Please resubmit." : result.getMsg());
+        judgeEntityService.update(failure);
     }
 
     /**

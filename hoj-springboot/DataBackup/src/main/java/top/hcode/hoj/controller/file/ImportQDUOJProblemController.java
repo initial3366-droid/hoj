@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.file;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.file.ImportQDUOJProblemManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
-import top.hcode.hoj.service.file.ImportQDUOJProblemService;
 
 /**
  * @Author: Himit_ZH
@@ -24,7 +25,7 @@ import top.hcode.hoj.service.file.ImportQDUOJProblemService;
 public class ImportQDUOJProblemController {
 
     @Autowired
-    private ImportQDUOJProblemService importQDUOJProblemService;
+    private ImportQDUOJProblemManager importQDUOJProblemManager;
 
     /**
      * @param file
@@ -38,7 +39,7 @@ public class ImportQDUOJProblemController {
     @ResponseBody
     @PostMapping("/import-qdoj-problem")
     public CommonResult<Void> importQDOJProblem(@RequestParam("file") MultipartFile file) {
-        return importQDUOJProblemService.importQDOJProblem(file);
+        return ApiCall.execute(() -> importQDUOJProblemManager.importQDOJProblem(file));
     }
 
 

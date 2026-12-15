@@ -27,6 +27,8 @@ public class JudgeVO {
     @ApiModelProperty(value = "用户名")
     private String username;
 
+    private String authorRealName;
+
     @ApiModelProperty(value = "题目id")
     private Long pid;
 

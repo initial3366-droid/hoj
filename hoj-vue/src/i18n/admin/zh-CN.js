@@ -14,6 +14,7 @@ export const m = {
   Dashboard: '仪表盘',
   General: '常用设置',
   User_Admin: '用户管理',
+  User_Class_School: '班级（学校）',
   Auth_Admin: '权限管理',
   Announcement_Admin: '公告管理',
   System_Config: '系统配置',

@@ -4,7 +4,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.SecureUtil;
+import top.hcode.hoj.utils.AccountPasswords;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
 public class AdminUserManager {
 
     @Autowired
+    private AccountPasswords passwords;
+
+    @Autowired
     private UserRoleEntityService userRoleEntityService;
 
     @Autowired
@@ -69,6 +72,7 @@ public class AdminUserManager {
         String username = adminEditUserDto.getUsername();
         String uid = adminEditUserDto.getUid();
         String realname = adminEditUserDto.getRealname();
+        String school = StrUtil.trim(adminEditUserDto.getSchool());
         String email = adminEditUserDto.getEmail();
         String password = adminEditUserDto.getPassword();
         int type = adminEditUserDto.getType();
@@ -82,11 +86,15 @@ public class AdminUserManager {
             throw new StatusFailException("真实姓名的长度不能超过50位");
         }
 
+        if (school != null && school.length() > 100) {
+            throw new StatusFailException("班级（学校）最多 100 个字符");
+        }
+
         if (!StringUtils.isEmpty(titleName) && titleName.length() > 20) {
             throw new StatusFailException("头衔的长度建议不要超过20位");
         }
 
-        if (!StringUtils.isEmpty(password) && (password.length() < 6 || password.length() > 20)) {
+        if (setNewPwd && (password == null || password.isBlank() || password.length() < 6 || password.length() > 20)) {
             throw new StatusFailException("密码长度建议为6~20位！");
         }
 
@@ -110,12 +118,19 @@ public class AdminUserManager {
         userInfoUpdateWrapper.eq("uuid", uid)
                 .set("username", username)
                 .set("realname", realname)
+                .set(school != null, "school", school)
                 .set("email", email)
-                .set(setNewPwd, "password", SecureUtil.md5(password))
                 .set("title_name", titleName)
                 .set("title_color", titleColor)
                 .set("status", status);
+        if (setNewPwd) {
+            var account = userInfoEntityService.getById(uid);
+            if (account == null) throw new StatusFailException("用户不存在");
+            userInfoUpdateWrapper.eq("password", account.getPassword())
+                    .set("password", passwords.replace(password, account.getPassword()));
+        }
         boolean updateUserInfo = userInfoEntityService.update(userInfoUpdateWrapper);
+        if (!updateUserInfo && setNewPwd) throw new StatusFailException("账号信息已变更，请刷新后重试！");
 
         QueryWrapper<UserRole> userRoleQueryWrapper = new QueryWrapper<>();
         userRoleQueryWrapper.eq("uid", uid);
@@ -197,7 +212,7 @@ public class AdminUserManager {
         UserInfo userInfo = new UserInfo()
                 .setUuid(uuid)
                 .setUsername(user.get(0))
-                .setPassword(SecureUtil.md5(user.get(1)))
+                .setPassword(passwords.encode(user.get(1)))
                 .setEmail(user.size() <= 2 || StringUtils.isEmpty(user.get(2)) ? null : user.get(2));
 
         if (user.size() >= 4) {
@@ -265,7 +280,7 @@ public class AdminUserManager {
             userInfoList.add(new UserInfo()
                     .setUuid(uuid)
                     .setUsername(username)
-                    .setPassword(SecureUtil.md5(password)));
+                    .setPassword(passwords.encode(password)));
             userInfo.put(username, password);
             userRoleList.add(new UserRole()
                     .setRoleId(1002L)

@@ -39,7 +39,7 @@ import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.utils.JsoupUtils;
 import top.hcode.hoj.utils.RedisUtils;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -422,7 +422,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     public void checkUnHandleGroupProblemApplyProgress() {
         QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
         problemQueryWrapper.eq("apply_public_progress", 1).isNotNull("gid");
-        int count = problemEntityService.count(problemQueryWrapper);
+        int count = Math.toIntExact(problemEntityService.count(problemQueryWrapper));
         if (count > 0) {
             String title = "团队题目审批通知(Group Problem Approval Notice)";
             String content = getDissolutionGroupContent(count);

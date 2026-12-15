@@ -28,6 +28,8 @@ public class TrainingVO implements Serializable {
     @ApiModelProperty(value = "训练创建者用户名")
     private String author;
 
+    private String authorRealName;
+
     @ApiModelProperty(value = "训练题单权限类型：Public、Private")
     private String auth;
 

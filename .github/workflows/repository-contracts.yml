@@ -1,0 +1,68 @@
+name: Repository contracts
+on: [push, pull_request]
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check documentation routes and verdict codes
+        run: python3 tools/context-audit/check_contracts.py
+      - name: Exercise the MySQL bootstrap and contest lifecycle
+        run: bash tools/context-audit/mysql-e2e.sh | tee mysql-e2e.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mysql-e2e
+          path: mysql-e2e.json
+
+  scrollboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the browser fixture runtime
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verify the scrollboard through its published entry point
+        shell: bash
+        run: |
+          python tools/context-audit/probe.py hoj-scrollBoard \
+            --require valid --require rank_and_reveal_under_load --require syntax --require empty --require fallback --require no_loop | tee scrollboard-e2e.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scrollboard-e2e
+          path: scrollboard-e2e.json
+
+  modern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: hoj-vue/package-lock.json
+      - name: Package backend and judge
+        run: mvn -B -ntp -f hoj-springboot/pom.xml clean package
+      - name: Check the packaged judge protocol
+        shell: bash
+        run: |
+          bash tools/judge-trace/run.sh | tee trace.log
+          cp "$(sed -n 's/^Verified report: //p' trace.log)" protocol.json
+      - name: Build the existing HOJ interface from its lockfile
+        run: FRESH_WEB=1 bash tools/upgrade/build-web.sh "$RUNNER_TEMP/site"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern-protocol
+          path: protocol.json

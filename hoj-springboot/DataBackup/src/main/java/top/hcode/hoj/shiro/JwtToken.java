@@ -1,27 +1,28 @@
 package top.hcode.hoj.shiro;
 
+import io.jsonwebtoken.Claims;
 import org.apache.shiro.authc.AuthenticationToken;
+import top.hcode.hoj.utils.JwtUtils;
 
-/**
- * @Author: Himit_ZH
- * @Date: 2020/7/19 22:58
- * @Description:
- */
-public class JwtToken implements AuthenticationToken {
+/** Construct only from a verified signed token. Session revocation is checked per request. */
+public final class JwtToken implements AuthenticationToken {
+    private final String raw;
+    private final String uid;
+    private final transient Claims claims;
 
-    private String token;
-
-    public JwtToken(String token) {
-        this.token = token;
+    private JwtToken(String raw, Claims claims) {
+        this.raw = raw;
+        this.uid = claims.getSubject();
+        this.claims = claims;
     }
 
-    @Override
-    public Object getPrincipal() {
-        return token;
+    static JwtToken verify(String raw, JwtUtils verifier) {
+        Claims claims = verifier.getClaimByToken(raw);
+        return claims == null ? null : new JwtToken(raw, claims);
     }
 
-    @Override
-    public Object getCredentials() {
-        return token;
-    }
+    String uid() { return uid; }
+    Claims claims() { return claims; }
+    @Override public Object getPrincipal() { return raw; }
+    @Override public Object getCredentials() { return raw; }
 }

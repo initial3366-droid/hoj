@@ -142,6 +142,24 @@
                   </el-button>
                 </el-tooltip>
               </div>
+              <el-tooltip effect="dark" :content="$t('m.Contest_Roster_View')" placement="top">
+                <el-button
+                  size="mini"
+                  type="info"
+                  icon="el-icon-document"
+                  :aria-label="$t('m.Contest_Roster_View')"
+                  @click="rosterViewContest = row"
+                />
+              </el-tooltip>
+              <el-tooltip effect="dark" :content="$t('m.Contest_Roster_Import')" placement="top">
+                <el-button
+                  size="mini"
+                  type="primary"
+                  icon="el-icon-upload2"
+                  :aria-label="$t('m.Contest_Roster_Import')"
+                  @click="rosterContest = row"
+                />
+              </el-tooltip>
             </template>
             <el-tooltip
               effect="dark"
@@ -172,6 +190,16 @@
         </el-pagination>
       </div>
     </el-card>
+    <ContestRosterList
+      v-if="rosterViewContest"
+      :contest="rosterViewContest"
+      @close="rosterViewContest = null"
+    />
+    <ContestRosterImport
+      v-if="rosterContest"
+      :contest="rosterContest"
+      @close="rosterContest = null"
+    />
     <el-dialog
       :title="$t('m.Download_Contest_AC_Submission')"
       width="320px"
@@ -196,6 +224,8 @@
 
 <script>
 import api from '@/common/api';
+import ContestRosterImport from './ContestRosterImport.vue';
+import ContestRosterList from './ContestRosterList.vue';
 import utils from '@/common/utils';
 import {
   CONTEST_STATUS_REVERSE,
@@ -205,6 +235,7 @@ import { mapGetters } from 'vuex';
 import myMessage from '@/common/message';
 export default {
   name: 'ContestList',
+  components: { ContestRosterImport, ContestRosterList },
   data() {
     return {
       pageSize: 10,
@@ -217,6 +248,8 @@ export default {
       currentPage: 1,
       currentId: 1,
       downloadDialogVisible: false,
+      rosterContest: null,
+      rosterViewContest: null,
       CONTEST_TYPE_REVERSE: {},
     };
   },

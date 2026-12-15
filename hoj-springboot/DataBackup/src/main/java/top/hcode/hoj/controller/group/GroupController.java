@@ -1,11 +1,12 @@
 package top.hcode.hoj.controller.group;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.group.GroupManager;
 import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.entity.group.Group;
 import top.hcode.hoj.pojo.vo.AccessVO;
 import top.hcode.hoj.pojo.vo.GroupVO;
-import top.hcode.hoj.service.group.GroupService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
 public class GroupController {
 
     @Autowired
-    private GroupService groupService;
+    private GroupManager groupManager;
 
     @GetMapping("/get-group-list")
     @AnonApi
@@ -31,44 +32,44 @@ public class GroupController {
                                                      @RequestParam(value = "keyword", required = false) String keyword,
                                                      @RequestParam(value = "auth", required = false) Integer auth,
                                                      @RequestParam(value = "onlyMine", required = false) Boolean onlyMine) {
-        return groupService.getGroupList(limit, currentPage, keyword, auth, onlyMine);
+        return CommonResult.successResponse(groupManager.getGroupList(limit, currentPage, keyword, auth, onlyMine));
     }
 
     @GetMapping("/get-group-detail")
     @RequiresAuthentication
     public CommonResult<Group> getGroup(@RequestParam(value = "gid", required = true) Long gid) {
-        return groupService.getGroup(gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(groupManager.getGroup(gid)));
     }
 
     @RequiresAuthentication
     @GetMapping("/get-group-access")
     public CommonResult<AccessVO> getGroupAccess(@RequestParam(value = "gid", required = true) Long gid) {
-        return groupService.getGroupAccess(gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(groupManager.getGroupAccess(gid)));
     }
 
     @RequiresAuthentication
     @GetMapping("/get-group-auth")
     public CommonResult<Integer> getGroupAuth(@RequestParam(value = "gid", required = true) Long gid) {
-        return groupService.getGroupAuth(gid);
+        return CommonResult.successResponse(groupManager.getGroupAuth(gid));
     }
 
     @PostMapping("/group")
     @RequiresAuthentication
     @RequiresPermissions("group_add")
     public CommonResult<Void> addGroup(@RequestBody Group group) {
-        return groupService.addGroup(group);
+        return ApiCall.execute(() -> groupManager.addGroup(group));
     }
 
     @PutMapping("/group")
     @RequiresAuthentication
     public CommonResult<Void> updateGroup(@RequestBody Group group) {
-        return groupService.updateGroup(group);
+        return ApiCall.execute(() -> groupManager.updateGroup(group));
     }
 
     @DeleteMapping("/group")
     @RequiresAuthentication
     @RequiresPermissions("group_del")
     public CommonResult<Void> deleteGroup(@RequestParam(value = "gid", required = true) Long gid) {
-        return groupService.deleteGroup(gid);
+        return ApiCall.execute(() -> groupManager.deleteGroup(gid));
     }
 }

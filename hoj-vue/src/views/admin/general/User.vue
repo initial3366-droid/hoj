@@ -406,6 +406,11 @@
             </el-form-item>
           </el-col>
           <el-col :span="24">
+            <el-form-item :label="$t('m.User_Class_School')" prop="school">
+              <el-input v-model="selectUser.school" size="small" maxlength="100"></el-input>
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
             <el-form-item :label="$t('m.Email')" prop="email">
               <el-input v-model="selectUser.email" size="small"></el-input>
             </el-form-item>
@@ -601,6 +606,7 @@ export default {
         uid: '',
         username: '',
         realname: '',
+        school: '',
         email: '',
         password: '',
         type: 1002,
@@ -732,6 +738,7 @@ export default {
       this.selectUser.uid = row.uid;
       this.selectUser.username = row.username;
       this.selectUser.realname = row.realname;
+      this.selectUser.school = row.school || '';
       this.selectUser.email = row.email;
       this.selectUser.setNewPwd = false;
       this.selectUser.password = '';

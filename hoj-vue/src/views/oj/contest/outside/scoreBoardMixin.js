@@ -5,6 +5,9 @@ import { mapState, mapGetters, mapActions } from 'vuex';
 import moment from 'moment';
 import storage from '@/common/storage';
 export default {
+  data () {
+    return { rankRequest: 0 }
+  },
   methods: {
     init(){
     this.contestID = this.$route.params.contestID;
@@ -16,12 +19,13 @@ export default {
     this.concernedList = storage.get(key) || [];
     this.loading.info = true;
     this.$store.dispatch('getScoreBoardContestInfo').then((res) => {
+        if (this._isDestroyed || this.contestID !== this.$route.params.contestID) return;
         this.getContestOutsideScoreboard();
         if (!this.contestEnded) {
           this.autoRefresh = true;
           this.handleAutoRefresh(true);
         }
-        this.changeDomTitle({ title: res.data.data.title });
+        this.changeDomTitle({ title: res.data.data.contest.title });
         let data = res.data.data.contest;
         let endTime = moment(data.endTime);
         this.loading.info = false;
@@ -37,7 +41,8 @@ export default {
       });
     },
     getContestOutsideScoreboard () {
-      this.$store.dispatch('getContestProblems');
+      this.$store.dispatch('getContestProblems').catch(() => {});
+      const request = ++this.rankRequest
       let data = {
         cid: this.$route.params.contestID,
         forceRefresh: this.forceUpdate ? true: false,
@@ -49,25 +54,22 @@ export default {
         containsEnd: this.isContainsAfterContestJudge
       }
       this.loading.rank = true;
-      api.getContestOutsideScoreboard(data).then(res => {
-        this.applyToTable(res.data.data.records);
+      return api.getContestOutsideScoreboard(data).then(res => {
+        if (request !== this.rankRequest || data.cid !== this.$route.params.contestID) return
+        this.applyToTable(res.data.data.records)
         this.total = res.data.data.total
-        this.loading.rank = false;
-      },(err)=>{
-        this.loading.rank = false;
-        if(this.refreshFunc){
-          this.autoRefresh = false;
-          clearInterval(this.refreshFunc)
-        }
+      }, () => {
+        // The API client displays the error. Keep the last result until the next refresh.
+      }).finally(() => {
+        if (request === this.rankRequest) this.loading.rank = false
       })
     },
     handleAutoRefresh (status) {
-      if (status == true) {
+      clearInterval(this.refreshFunc)
+      if (status) {
         this.refreshFunc = setInterval(() => {
-          this.getContestOutsideScoreboard()
+          if (!this.loading.rank) this.getContestOutsideScoreboard()
         }, 30000)
-      } else {
-        clearInterval(this.refreshFunc)
       }
     },
     ...mapActions(['changeDomTitle']),
@@ -175,6 +177,7 @@ export default {
     },
   },
   beforeDestroy () {
+    this.rankRequest++
     clearInterval(this.refreshFunc)
     clearInterval(this.timer);
     this.$store.commit('clearContest');

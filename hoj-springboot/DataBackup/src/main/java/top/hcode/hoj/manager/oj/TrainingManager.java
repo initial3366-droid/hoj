@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -29,7 +30,7 @@ import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.validator.GroupValidator;
 import top.hcode.hoj.validator.TrainingValidator;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -67,6 +68,9 @@ public class TrainingManager {
 
     @Resource
     private JudgeEntityService judgeEntityService;
+
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
 
     @Autowired
     private GroupValidator groupValidator;
@@ -133,6 +137,7 @@ public class TrainingManager {
         }
 
         TrainingVO trainingVo = BeanUtil.copyProperties(training, TrainingVO.class);
+        trainingVo.setAuthorRealName(publicAuthorNames.byUsername(training.getAuthor()));
         TrainingCategory trainingCategory = trainingCategoryEntityService.getTrainingCategoryByTrainingId(training.getId());
         trainingVo.setCategoryName(trainingCategory.getName());
         trainingVo.setCategoryColor(trainingCategory.getColor());

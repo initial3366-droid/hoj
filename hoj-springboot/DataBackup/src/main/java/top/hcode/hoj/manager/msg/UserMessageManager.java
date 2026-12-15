@@ -24,7 +24,7 @@ import top.hcode.hoj.pojo.vo.UserMsgVO;
 import top.hcode.hoj.pojo.vo.UserUnreadMsgCountVO;
 import top.hcode.hoj.shiro.AccountProfile;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;

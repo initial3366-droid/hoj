@@ -50,7 +50,7 @@ export default {
   },
   data() {
     return {
-      currentValue: this.value,
+      currentValue: this.value ?? '',
       img_file: {},
       toolbars: {
         bold: true, // 粗体
@@ -164,9 +164,7 @@ export default {
   },
   watch: {
     value(val) {
-      if (this.currentValue !== val) {
-        this.currentValue = val;
-      }
+      this.currentValue = val ?? '';
     },
     currentValue(newVal, oldVal) {
       if (newVal !== oldVal) {

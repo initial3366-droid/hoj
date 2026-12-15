@@ -2,6 +2,7 @@ package top.hcode.hoj.judge;
 
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import top.hcode.hoj.common.exception.SystemError;
 import top.hcode.hoj.judge.entity.JudgeDTO;
@@ -13,13 +14,13 @@ import top.hcode.hoj.pojo.dto.TestJudgeRes;
 import top.hcode.hoj.pojo.entity.problem.Problem;
 import top.hcode.hoj.util.Constants;
 import top.hcode.hoj.util.JudgeUtils;
-import top.hcode.hoj.util.ThreadPoolUtils;
+import jakarta.annotation.PreDestroy;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.io.File;
 import java.util.*;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @Author: Himit_ZH
@@ -102,243 +103,147 @@ public class JudgeRun {
                 .build();
 
 
-        // OI题的subtask最低分模式，则每个subtask组只要有一个case非AC 或者 percentage为 0.0则该组剩余评测点跳过，不再评测
-        if (Constants.Contest.TYPE_OI.getCode().equals(problem.getType())
-                && Constants.JudgeCaseMode.SUBTASK_LOWEST.getMode().equals(judgeCaseMode)) {
-            return subtaskJudgeAllCase(testcaseList, testCasesDir, judgeGlobalDTO, abstractJudge);
-        } else if (Constants.JudgeCaseMode.ERGODIC_WITHOUT_ERROR.getMode().equals(judgeCaseMode)){
-            // 顺序评测测试点，遇到非AC就停止！
-            return ergodicJudgeAllCase(testcaseList, testCasesDir, judgeGlobalDTO, abstractJudge);
-        } else {
-            return defaultJudgeAllCase(testcaseList, testCasesDir, judgeGlobalDTO, abstractJudge);
+        boolean grouped = Constants.Contest.TYPE_OI.getCode().equals(problem.getType())
+                && Constants.JudgeCaseMode.SUBTASK_LOWEST.getMode().equals(judgeCaseMode);
+        boolean stopEarly = Constants.JudgeCaseMode.ERGODIC_WITHOUT_ERROR.getMode().equals(judgeCaseMode);
+        List<Case> cases = new ArrayList<>(testcaseList.size());
+        for (int i = 0; i < testcaseList.size(); i++) {
+            cases.add(new Case(testcaseList.getJSONObject(i), i + 1, testCasesDir));
         }
-    }
-
-    /**
-     * 默认会评测全部的测试点数据
-     * @param testcaseList
-     * @param testCasesDir
-     * @param judgeGlobalDTO
-     * @param abstractJudge
-     * @return
-     * @throws ExecutionException
-     * @throws InterruptedException
-     */
-    private List<JSONObject> defaultJudgeAllCase(JSONArray testcaseList,
-                                                 String testCasesDir,
-                                                 JudgeGlobalDTO judgeGlobalDTO,
-                                                 AbstractJudge abstractJudge) throws ExecutionException, InterruptedException {
-        List<FutureTask<JSONObject>> futureTasks = new ArrayList<>();
-        for (int index = 0; index < testcaseList.size(); index++) {
-            JSONObject testcase = (JSONObject) testcaseList.get(index);
-            // 将每个需要测试的线程任务加入任务列表中
-            final int testCaseId = index + 1;
-            // 输入文件名
-            final String inputFileName = testcase.getStr("inputName");
-            // 输出文件名
-            final String outputFileName = testcase.getStr("outputName");
-            // 题目数据的输入文件的路径
-            final String testCaseInputPath = testCasesDir + File.separator + inputFileName;
-            // 题目数据的输出文件的路径
-            final String testCaseOutputPath = testCasesDir + File.separator + outputFileName;
-            // 数据库表的测试样例id
-            final Long caseId = testcase.getLong("caseId", null);
-            // 该测试点的满分
-            final Integer score = testcase.getInt("score", 0);
-            // 该测试点的分组（用于subtask）
-            final Integer groupNum = testcase.getInt("groupNum", 1);
-
-            final Long maxOutputSize = Math.max(testcase.getLong("outputSize", 0L) * 2, 32 * 1024 * 1024L);
-
-            JudgeDTO judgeDTO = JudgeDTO.builder()
-                    .testCaseNum(testCaseId)
-                    .testCaseInputFileName(inputFileName)
-                    .testCaseInputPath(testCaseInputPath)
-                    .testCaseOutputFileName(outputFileName)
-                    .testCaseOutputPath(testCaseOutputPath)
-                    .maxOutputSize(maxOutputSize)
-                    .score(score)
-                    .build();
-
-            futureTasks.add(new FutureTask<>(() -> {
-                JSONObject result = abstractJudge.judge(judgeDTO, judgeGlobalDTO);
-                result.set("caseId", caseId);
-                result.set("score", judgeDTO.getScore());
-                result.set("inputFileName", judgeDTO.getTestCaseInputFileName());
-                result.set("outputFileName", judgeDTO.getTestCaseOutputFileName());
-                result.set("groupNum", groupNum);
-                result.set("seq", testCaseId);
-                return result;
-            }));
-
-        }
-        return SubmitBatchTask2ThreadPool(futureTasks);
-    }
-
-    /**
-     * 顺序评测，遇到非AC就停止评测
-     * @param testcaseList
-     * @param testCasesDir
-     * @param judgeGlobalDTO
-     * @param abstractJudge
-     * @return
-     * @throws ExecutionException
-     * @throws InterruptedException
-     */
-    private List<JSONObject> ergodicJudgeAllCase(JSONArray testcaseList,
-                                                 String testCasesDir,
-                                                 JudgeGlobalDTO judgeGlobalDTO,
-                                                 AbstractJudge abstractJudge) throws ExecutionException, InterruptedException {
-        List<JSONObject> judgeResList = new ArrayList<>();
-        for (int index = 0; index < testcaseList.size(); index++) {
-            JSONObject testcase = (JSONObject) testcaseList.get(index);
-            // 将每个需要测试的线程任务加入任务列表中
-            final int testCaseId = index + 1;
-            // 输入文件名
-            final String inputFileName = testcase.getStr("inputName");
-            // 输出文件名
-            final String outputFileName = testcase.getStr("outputName");
-            // 题目数据的输入文件的路径
-            final String testCaseInputPath = testCasesDir + File.separator + inputFileName;
-            // 题目数据的输出文件的路径
-            final String testCaseOutputPath = testCasesDir + File.separator + outputFileName;
-            // 数据库表的测试样例id
-            final Long caseId = testcase.getLong("caseId", null);
-            // 该测试点的满分
-            final Integer score = testcase.getInt("score", 0);
-            // 该测试点的分组（用于subtask）
-            final Integer groupNum = testcase.getInt("groupNum", 1);
-
-            final Long maxOutputSize = Math.max(testcase.getLong("outputSize", 0L) * 2, 32 * 1024 * 1024L);
-
-            JudgeDTO judgeDTO = JudgeDTO.builder()
-                    .testCaseNum(testCaseId)
-                    .testCaseInputFileName(inputFileName)
-                    .testCaseInputPath(testCaseInputPath)
-                    .testCaseOutputFileName(outputFileName)
-                    .testCaseOutputPath(testCaseOutputPath)
-                    .maxOutputSize(maxOutputSize)
-                    .score(score)
-                    .build();
-
-            JSONObject judgeRes = SubmitTask2ThreadPool(new FutureTask<>(() -> {
-                JSONObject result = abstractJudge.judge(judgeDTO, judgeGlobalDTO);
-                result.set("caseId", caseId);
-                result.set("score", judgeDTO.getScore());
-                result.set("inputFileName", judgeDTO.getTestCaseInputFileName());
-                result.set("outputFileName", judgeDTO.getTestCaseOutputFileName());
-                result.set("groupNum", groupNum);
-                result.set("seq", judgeDTO.getTestCaseNum());
-                return result;
-            }));
-            judgeResList.add(judgeRes);
-            Integer status = judgeRes.getInt("status");
-            if (!Constants.Judge.STATUS_ACCEPTED.getStatus().equals(status)){
-                break;
+        if (stopEarly) {
+            List<JSONObject> results = new ArrayList<>();
+            for (Case c : cases) {
+                JSONObject result = executeOne(c.task(abstractJudge, judgeGlobalDTO));
+                results.add(result);
+                if (!Constants.Judge.STATUS_ACCEPTED.getStatus().equals(result.getInt("status"))) break;
             }
+            return results;
         }
-        return judgeResList;
-    }
-
-    /**
-     * 根据测试点的groupNum进行分组，每组按顺序评测，遇到非AC有评测点得分为0分，不再评测该组剩余的测试点
-     * @param testcaseList
-     * @param testCasesDir
-     * @param judgeGlobalDTO
-     * @param abstractJudge
-     * @return
-     * @throws ExecutionException
-     * @throws InterruptedException
-     */
-    private List<JSONObject> subtaskJudgeAllCase(JSONArray testcaseList,
-                                                 String testCasesDir,
-                                                 JudgeGlobalDTO judgeGlobalDTO,
-                                                 AbstractJudge abstractJudge) throws ExecutionException, InterruptedException {
-        Map<Integer, List<JudgeDTO>> judgeDTOMap = new LinkedHashMap<>();
-        for (int index = 0; index < testcaseList.size(); index++) {
-            JSONObject testcase = (JSONObject) testcaseList.get(index);
-            // 将每个需要测试的线程任务加入任务列表中
-            final int testCaseId = index + 1;
-            // 输入文件名
-            final String inputFileName = testcase.getStr("inputName");
-            // 输出文件名
-            final String outputFileName = testcase.getStr("outputName");
-            // 题目数据的输入文件的路径
-            final String testCaseInputPath = testCasesDir + File.separator + inputFileName;
-            // 题目数据的输出文件的路径
-            final String testCaseOutputPath = testCasesDir + File.separator + outputFileName;
-            // 数据库表的测试样例id
-            final Long caseId = testcase.getLong("caseId", null);
-            // 该测试点的满分
-            final Integer score = testcase.getInt("score", 0);
-            // 该测试点的分组（用于subtask）
-            final Integer groupNum = testcase.getInt("groupNum", 1);
-
-            final Long maxOutputSize = Math.max(testcase.getLong("outputSize", 0L) * 2, 32 * 1024 * 1024L);
-
-            JudgeDTO judgeDTO = JudgeDTO.builder()
-                    .testCaseNum(testCaseId)
-                    .testCaseInputFileName(inputFileName)
-                    .testCaseInputPath(testCaseInputPath)
-                    .testCaseOutputFileName(outputFileName)
-                    .testCaseOutputPath(testCaseOutputPath)
-                    .maxOutputSize(maxOutputSize)
-                    .score(score)
-                    .problemCaseId(caseId)
-                    .build();
-            List<JudgeDTO> judgeDTOList = judgeDTOMap.get(groupNum);
-            if (judgeDTOList == null) {
-                judgeDTOList = new ArrayList<>();
-                judgeDTOList.add(judgeDTO);
-                judgeDTOMap.put(groupNum, judgeDTOList);
-            } else {
-                judgeDTOList.add(judgeDTO);
-            }
+        if (!grouped) {
+            return parallel(cases, c -> c.task(abstractJudge, judgeGlobalDTO));
         }
 
-        List<JSONObject> judgeResList = new ArrayList<>();
-        for (Map.Entry<Integer, List<JudgeDTO>> entry : judgeDTOMap.entrySet()) {
-            Integer groupNum = entry.getKey();
-            Iterator<JudgeDTO> iterator = entry.getValue().iterator();
-            while (iterator.hasNext()) {
-                JudgeDTO judgeDTO = iterator.next();
-                JSONObject judgeRes = SubmitTask2ThreadPool(new FutureTask<>(() -> {
-                    JSONObject result = abstractJudge.judge(judgeDTO, judgeGlobalDTO);
-                    result.set("caseId", judgeDTO.getProblemCaseId());
-                    result.set("score", judgeDTO.getScore());
-                    result.set("inputFileName", judgeDTO.getTestCaseInputFileName());
-                    result.set("outputFileName", judgeDTO.getTestCaseOutputFileName());
-                    result.set("groupNum", groupNum);
-                    result.set("seq", judgeDTO.getTestCaseNum());
-                    return result;
-                }));
-                judgeResList.add(judgeRes);
-                Integer status = judgeRes.getInt("status");
-                Double percentage = judgeRes.getDouble("percentage");
-                if (!Constants.Judge.STATUS_ACCEPTED.getStatus().equals(status)
+        // A group is one lane. Only its own first failed test can skip its remaining tests.
+        Map<Integer, List<Case>> groups = new LinkedHashMap<>();
+        for (Case c : cases) groups.computeIfAbsent(c.group, ignored -> new ArrayList<>()).add(c);
+        List<List<JSONObject>> lanes = parallel(new ArrayList<>(groups.values()), group -> () -> {
+            List<JSONObject> results = new ArrayList<>(group.size());
+            boolean skip = false;
+            for (Case c : group) {
+                JSONObject result = skip ? c.skipped() : c.describe(abstractJudge.judge(c.dto, judgeGlobalDTO));
+                results.add(result);
+                Integer status = result.getInt("status");
+                skip = !Constants.Judge.STATUS_ACCEPTED.getStatus().equals(status)
                         && !(Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus().equals(status)
-                        && percentage != null && percentage > 0.0)) {
-                    // 有评测点得分为0分，不再评测该组其他测试点
-                    while (iterator.hasNext()) {
-                        JudgeDTO elseJudgeDTO = iterator.next();
-                        JSONObject elseJudgeRes = new JSONObject();
-                        elseJudgeRes.set("status", Constants.Judge.STATUS_CANCELLED.getStatus());
-                        elseJudgeRes.set("memory", 0);
-                        elseJudgeRes.set("time", 0);
-                        elseJudgeRes.set("errMsg", "Cancelled: Skipped Judging");
-                        elseJudgeRes.set("caseId", elseJudgeDTO.getProblemCaseId());
-                        elseJudgeRes.set("score", elseJudgeDTO.getScore());
-                        elseJudgeRes.set("inputFileName", elseJudgeDTO.getTestCaseInputFileName());
-                        elseJudgeRes.set("outputFileName", elseJudgeDTO.getTestCaseOutputFileName());
-                        elseJudgeRes.set("groupNum", groupNum);
-                        elseJudgeRes.set("seq", judgeDTO.getTestCaseNum());
-                        judgeResList.add(elseJudgeRes);
-                    }
-                    break;
+                        && result.getDouble("percentage", 0.0) > 0);
+            }
+            return results;
+        });
+        List<JSONObject> results = new ArrayList<>(cases.size());
+        lanes.forEach(results::addAll);
+        return results;
+    }
+
+    private final int window;
+    private final ExecutorService pool;
+
+    public JudgeRun(@Value("${hoj-judge-server.max-task-num:-1}") int slots) {
+        int cpu = Runtime.getRuntime().availableProcessors();
+        int parallelism = slots < 1 ? cpu : Math.min(cpu, slots);
+        // A second request can be transferring data while the sandbox finishes a case.
+        int threads = Math.min(cpu, parallelism * 2);
+        window = threads;
+        pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(threads * 4), Thread.ofPlatform().name("judge-case-", 0).factory(),
+                (job, executor) -> {
+                    if (executor.isShutdown()) throw new RejectedExecutionException("Judge shutting down");
+                    job.run();
+                });
+    }
+
+    private <T> T executeOne(Callable<T> job) throws ExecutionException, InterruptedException {
+        return parallel(List.of(job), task -> task).get(0);
+    }
+
+    // Only the request thread waits. Refill on any completion but publish in input order.
+    private <I,T> List<T> parallel(List<I> inputs, java.util.function.Function<I,Callable<T>> factory)
+            throws InterruptedException, ExecutionException {
+        var done = new ExecutorCompletionService<Void>(pool);
+        List<T> results = new ArrayList<>(Collections.nCopies(inputs.size(), null));
+        AtomicInteger next = new AtomicInteger();
+        int active = 0;
+        try {
+            while (next.get() < inputs.size() || active > 0) {
+                while (active < window) {
+                    int first = next.getAndIncrement();
+                    if (first >= inputs.size()) break;
+                    done.submit(() -> {
+                        // Amortize a thread handoff over short tests. Slow cases yield immediately.
+                        long start = System.nanoTime();
+                        int index = first;
+                        for (int batch = 0; index < inputs.size(); batch++) {
+                            results.set(index, factory.apply(inputs.get(index)).call());
+                            if (batch == 3 || System.nanoTime() - start >= 8_000_000L) break;
+                            index = next.getAndIncrement();
+                        }
+                        return null;
+                    });
+                    active++;
+                }
+                if (active == 0) break;
+                Future<Void> finished = done.take();
+                active--;
+                finished.get();
+            }
+            return results;
+        } finally {
+            // Do not unlink a sandbox executable while any already dispatched case is using it.
+            boolean interrupted = false;
+            while (active > 0) {
+                try {
+                    done.take();
+                    active--;
+                } catch (InterruptedException ex) {
+                    interrupted = true;
                 }
             }
+            if (interrupted) Thread.currentThread().interrupt();
         }
-        return judgeResList;
+    }
+
+    @PreDestroy
+    public void close() {
+        pool.shutdown();
+    }
+
+    private record Case(int group, JudgeDTO dto) {
+        Case(JSONObject data, int sequence, String dir) {
+            this(data.getInt("groupNum", 1), JudgeDTO.builder()
+                    .testCaseNum(sequence)
+                    .problemCaseId(data.getLong("caseId"))
+                    .testCaseInputFileName(data.getStr("inputName"))
+                    .testCaseOutputFileName(data.getStr("outputName"))
+                    .testCaseInputPath(dir + File.separator + data.getStr("inputName"))
+                    .testCaseOutputPath(dir + File.separator + data.getStr("outputName"))
+                    .maxOutputSize(Math.max(data.getLong("outputSize", 0L) * 2, 32 * 1024 * 1024L))
+                    .score(data.getInt("score", 0)).build());
+        }
+
+        Callable<JSONObject> task(AbstractJudge judge, JudgeGlobalDTO context) {
+            return () -> describe(judge.judge(dto, context));
+        }
+
+        JSONObject skipped() {
+            return describe(new JSONObject().set("status", Constants.Judge.STATUS_CANCELLED.getStatus())
+                    .set("memory", 0).set("time", 0).set("errMsg", "Cancelled: Skipped Judging"));
+        }
+
+        private JSONObject describe(JSONObject result) {
+            return result.set("caseId", dto.getProblemCaseId()).set("score", dto.getScore())
+                    .set("inputFileName", dto.getTestCaseInputFileName())
+                    .set("outputFileName", dto.getTestCaseOutputFileName())
+                    .set("groupNum", group).set("seq", dto.getTestCaseNum());
+        }
     }
 
     /**
@@ -379,9 +284,7 @@ public class JudgeRun {
                 .testCaseOutputContent(testJudgeReq.getExpectedOutput())
                 .build();
 
-        FutureTask<JSONObject> testJudgeFutureTask = new FutureTask<>(() -> testJudge.judge(judgeDTO, judgeGlobalDTO));
-
-        JSONObject judgeRes = SubmitTask2ThreadPool(testJudgeFutureTask);
+        JSONObject judgeRes = executeOne(() -> testJudge.judge(judgeDTO, judgeGlobalDTO));
         return TestJudgeRes.builder()
                 .status(judgeRes.getInt("status"))
                 .memory(judgeRes.getLong("memory"))
@@ -403,45 +306,4 @@ public class JudgeRun {
                 throw new RuntimeException("The problem judge mode is error:" + judgeMode);
         }
     }
-
-    private JSONObject SubmitTask2ThreadPool(FutureTask<JSONObject> futureTask)
-            throws InterruptedException, ExecutionException {
-        // 提交到线程池进行执行
-        ThreadPoolUtils.getInstance().getThreadPool().submit(futureTask);
-        while (true) {
-            if (futureTask.isDone() && !futureTask.isCancelled()) {
-                // 获取线程返回结果
-                return futureTask.get();
-            } else {
-                Thread.sleep(10); // 避免CPU高速运转，这里休息10毫秒
-            }
-        }
-    }
-
-    private List<JSONObject> SubmitBatchTask2ThreadPool(List<FutureTask<JSONObject>> futureTasks)
-            throws InterruptedException, ExecutionException {
-        // 提交到线程池进行执行
-        for (FutureTask<JSONObject> futureTask : futureTasks) {
-            ThreadPoolUtils.getInstance().getThreadPool().submit(futureTask);
-        }
-        List<JSONObject> result = new LinkedList<>();
-        while (futureTasks.size() > 0) {
-            Iterator<FutureTask<JSONObject>> iterable = futureTasks.iterator();
-            //遍历一遍
-            while (iterable.hasNext()) {
-                FutureTask<JSONObject> future = iterable.next();
-                if (future.isDone() && !future.isCancelled()) {
-                    // 获取线程返回结果
-                    JSONObject tmp = future.get();
-                    result.add(tmp);
-                    // 任务完成移除任务
-                    iterable.remove();
-                } else {
-                    Thread.sleep(10); // 避免CPU高速运转，这里休息10毫秒
-                }
-            }
-        }
-        return result;
-    }
-
 }

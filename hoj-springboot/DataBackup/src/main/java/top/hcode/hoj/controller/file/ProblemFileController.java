@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.file;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.file.ProblemFileManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,8 +10,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
-import top.hcode.hoj.service.file.ProblemFileService;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.*;
 
 /**
@@ -22,7 +23,7 @@ import java.util.*;
 public class ProblemFileController {
 
     @Autowired
-    private ProblemFileService problemFileService;
+    private ProblemFileManager problemFileManager;
 
 
     /**
@@ -37,7 +38,7 @@ public class ProblemFileController {
     @ResponseBody
     @PostMapping("/import-problem")
     public CommonResult<Void> importProblem(@RequestParam("file") MultipartFile file) {
-        return problemFileService.importProblem(file);
+        return ApiCall.execute(() -> problemFileManager.importProblem(file));
     }
 
 
@@ -53,7 +54,7 @@ public class ProblemFileController {
     @RequiresAuthentication
     @RequiresRoles("root")
     public void exportProblem(@RequestParam("pid") List<Long> pidList, HttpServletResponse response) {
-        problemFileService.exportProblem(pidList, response);
+        problemFileManager.exportProblem(pidList, response);
     }
 
 }

@@ -1,0 +1,14 @@
+# Extend the Linux amd64 judge image with the C++23 toolchain.
+ARG JUDGE_IMAGE=registry.cn-shenzhen.aliyuncs.com/hcode/hoj_judgeserver:latest
+FROM ${JUDGE_IMAGE}
+
+RUN set -eu; \
+    workdir="$(mktemp -d)"; \
+    curl -fsSL --retry 3 https://micro.mamba.pm/api/micromamba/linux-64/2.3.2 -o "$workdir/micromamba.tar.bz2"; \
+    tar -xjf "$workdir/micromamba.tar.bz2" -C "$workdir" bin/micromamba; \
+    "$workdir/bin/micromamba" --root-prefix "$workdir/cache" create --yes --override-channels \
+      -c https://conda.anaconda.org/conda-forge --prefix /usr/local/hoj-gcc14 \
+      'gxx_linux-64=14.4.0' 'sysroot_linux-64=2.17'; \
+    ln -s x86_64-conda-linux-gnu-g++ /usr/local/hoj-gcc14/bin/hoj-g++; \
+    /usr/local/hoj-gcc14/bin/hoj-g++ --version; \
+    rm -rf "$workdir"

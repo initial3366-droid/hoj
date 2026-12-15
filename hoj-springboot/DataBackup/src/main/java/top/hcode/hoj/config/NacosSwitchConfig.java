@@ -14,7 +14,11 @@ import org.springframework.context.annotation.Configuration;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -28,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j(topic = "hoj")
 public class NacosSwitchConfig {
 
-    @Value("${spring.cloud.nacos.url}")
+    @Value("${spring.cloud.nacos.config.server-addr}")
     private String NACOS_URL;
 
     @Value("${spring.cloud.nacos.config.username}")
@@ -54,8 +58,48 @@ public class NacosSwitchConfig {
 
     private static WebConfig webConfig;
 
+    @Value("${spring.cloud.nacos.config.enabled:true}")
+    private boolean useNacos;
+
+    @Value("${hoj.site.config.dir:}")
+    private String siteDir;
+
+    private synchronized boolean saveLocal(String name, String content) {
+        if (siteDir.isBlank()) return false;
+        Path directory = Path.of(siteDir);
+        try {
+            Path temp = Files.createTempFile(directory, ".hoj-", ".tmp");
+            try {
+                Files.writeString(temp, content);
+                Files.move(temp, directory.resolve(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        } catch (IOException e) {
+            log.error("Unable to persist site configuration: {}", e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     @PostConstruct
-    public void init() throws NacosException {
+    public void init() throws NacosException, IOException {
+        if (!useNacos) {
+            if (!siteDir.isBlank()) {
+                Path dir = Path.of(siteDir);
+                String switches = Files.readString(dir.resolve("hoj-switch.yml"));
+                String web = Files.readString(dir.resolve("hoj-web.yml"));
+                if (switches.isBlank() || web.isBlank()) throw new IOException("Empty site configuration");
+                switchConfig = new Yaml().loadAs(switches, SwitchConfig.class);
+                switchConfig.convertUnicodeRemoteAccount2Str();
+                webConfig = new Yaml().loadAs(web, WebConfig.class);
+                if (webConfig == null) throw new IOException("Missing web settings");
+                return;
+            }
+            switchConfig = new SwitchConfig();
+            webConfig = new WebConfig();
+            return;
+        }
         if (init.compareAndSet(false, true)) {
             Properties properties = new Properties();
             properties.put("serverAddr", NACOS_URL);
@@ -78,7 +122,7 @@ public class NacosSwitchConfig {
                     refreshSwitchConfig(configInfo);
                 }
             });
-            log.info("[Switch Config] [Init Succeeded] [{}]", getSwitchConfig());
+            log.info("[Switch Config] [Init Succeeded]");
 
 
             refreshWebConfig(configService.getConfig(webConfigFileName, group, 6000));
@@ -93,7 +137,7 @@ public class NacosSwitchConfig {
                     refreshWebConfig(configInfo);
                 }
             });
-            log.info("[Web Config] [Init Succeeded] [{}]", getWebConfig());
+            log.info("[Web Config] [Init Succeeded]");
         }
     }
 
@@ -106,7 +150,7 @@ public class NacosSwitchConfig {
                 switchConfig = yaml.loadAs(config, SwitchConfig.class);
                 switchConfig.convertUnicodeRemoteAccount2Str();
             } catch (Exception e) {
-                log.error("[Nacos Config] refresh switch config error:{}, config:{}", e, config);
+                log.error("[Nacos Config] refresh switch config error type={}", e.getClass().getSimpleName());
             }
         }
     }
@@ -123,7 +167,7 @@ public class NacosSwitchConfig {
                 Yaml yaml = new Yaml();
                 webConfig = yaml.loadAs(config, WebConfig.class);
             } catch (Exception e) {
-                log.error("[Nacos Config] refresh web config error:{}, config:{}", e, config);
+                log.error("[Nacos Config] refresh web config error type={}", e.getClass().getSimpleName());
             }
         }
     }
@@ -133,6 +177,7 @@ public class NacosSwitchConfig {
     }
 
     public boolean publishSwitchConfig() {
+        if (!useNacos && siteDir.isBlank()) return false;
         DumperOptions options = new DumperOptions();
         options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
         options.setDefaultScalarStyle(DumperOptions.ScalarStyle.PLAIN);
@@ -140,24 +185,27 @@ public class NacosSwitchConfig {
         SwitchConfig switchConfig = BeanUtil.copyProperties(getSwitchConfig(), SwitchConfig.class);
         switchConfig.formatStrRemoteAccount2Unicode();
         String content = yaml.dumpAsMap(switchConfig);
+        if (!useNacos) return saveLocal("hoj-switch.yml", content);
         try {
             return configService.publishConfig(switchConfigFileName, group, content, ConfigType.YAML.getType());
         } catch (NacosException e) {
-            log.error("[Nacos Config] publish switch config error:{}, config:{}", e, content);
+            log.error("[Nacos Config] publish switch config error type={}", e.getClass().getSimpleName());
             return false;
         }
     }
 
     public boolean publishWebConfig() {
+        if (!useNacos && siteDir.isBlank()) return false;
         DumperOptions options = new DumperOptions();
         options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
         options.setDefaultScalarStyle(DumperOptions.ScalarStyle.PLAIN);
         Yaml yaml = new Yaml(options);
         String content = yaml.dumpAsMap(getWebConfig());
+        if (!useNacos) return saveLocal("hoj-web.yml", content);
         try {
             return configService.publishConfig(webConfigFileName, group, content, ConfigType.YAML.getType());
         } catch (NacosException e) {
-            log.error("[Nacos Config] publish web config error:{}, config:{}", e, content);
+            log.error("[Nacos Config] publish web config error type={}", e.getClass().getSimpleName());
             return false;
         }
     }

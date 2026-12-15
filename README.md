@@ -2,18 +2,20 @@
 
 ![logo](./logo.png)
 
-[![Java](https://img.shields.io/badge/Java-1.8-informational)](http://openjdk.java.net/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.2.6.RELEASE-success)](https://spring.io/projects/spring-boot)
-[![SpringCloud Alibaba](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-2.2.1.RELEASE-success)](https://spring.io/projects/spring-cloud-alibaba)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0.19-blue)](https://www.mysql.com/)
-[![Redis](https://img.shields.io/badge/Redis-5.0.9-red)](https://redis.io/)
-[![Nacos](https://img.shields.io/badge/Nacos-1.4.2-%23267DF7)](https://github.com/alibaba/nacos)
-[![Vue](https://img.shields.io/badge/Vue-2.6.11-success)](https://cn.vuejs.org/)
+[![Java](https://img.shields.io/badge/Java-21-informational)](http://openjdk.java.net/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-success)](https://spring.io/projects/spring-boot)
+[![SpringCloud Alibaba](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-2025.0.0.0-success)](https://spring.io/projects/spring-cloud-alibaba)
+[![MySQL](https://img.shields.io/badge/MySQL-8.4-blue)](https://www.mysql.com/)
+[![Redis](https://img.shields.io/badge/Redis-7-red)](https://redis.io/)
+[![Nacos](https://img.shields.io/badge/Nacos%20Client-3.0.3-%23267DF7)](https://github.com/alibaba/nacos)
+[![Vue](https://img.shields.io/badge/Vue-2.6-success)](https://cn.vuejs.org/)
 [![Github Star](https://img.shields.io/github/stars/HimitZH/HOJ?style=social)](https://github.com/HimitZH/HOJ)
 [![Gitee Star](https://gitee.com/himitzh0730/hoj/badge/star.svg)](https://gitee.com/himitzh0730/hoj)
 [![QQ Group 598587305](https://img.shields.io/badge/QQ%20Group-598587305-blue)](https://qm.qq.com/cgi-bin/qm/qr?k=WWGBZ5gfDiBZOcpNvM8xnZTfUq7BT4Rs&jump_from=webapi)
 
 简体中文 | [English](./README-EN.md)
+
+> 当前源码使用 JDK 21。升级前请阅读[判题提速与并发实测](docs/judge-throughput.md)、[全栈升级与逐项实测](docs/stack-upgrade.md)、[前次精简与性能实测](docs/performance-upgrade.md)、[架构升级验收与遗留项](docs/architecture-upgrade-results.md)、[隔离部署和回退](deploy/modern/README.md)及[端到端验证](tools/upgrade/README.md)。新旧判题协议并存。前台和后台统一使用原有 hoj-vue 界面，滚榜沿用 hoj-scrollBoard。
 
 ## 一、总概
 
@@ -38,13 +40,13 @@
 5. **有任何部署问题或项目bug请发issue或者加QQ群。**
 6. **如果要对本项目进行商业化，请在页面底部的Powered by指向HOJ本仓库地址，顺便点上star收藏本项目对开发者的支持，谢谢。**
 
-## 二、部署
+## 二、原版镜像部署
 
 部署文档：[基于docker-compose部署](https://docs.hdoi.cn/deploy/docker)
 
 部署仓库：https://gitee.com/himitzh0730/hoj-deploy
 
-## 三、更新
+## 三、原版镜像更新
 
 请在docker-compose.yml当前文件夹下执行`docker-compose pull`拉取最新镜像，然后重新`docker-compose up -d`即可。
 

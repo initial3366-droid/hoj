@@ -1,3 +1,12 @@
+spring:
+  config:
+    import: "classpath:bootstrap.yml,${HOJ_CONFIG_IMPORT:nacos:hoj-prod.yml?group=DEFAULT_GROUP}"
+  main:
+    allow-circular-references: true
+  task:
+    scheduling:
+      pool:
+        size: 4
 mybatis-plus:
   mapper-locations: classpath*:top/hcode/hoj/mapper/xml/**Mapper.xml
   type-aliases-package: top.hcode.hoj.pojo.entity
@@ -26,3 +35,10 @@ check-language-config:
       name: PHP
       isSpj: false
       description: PHP 7.2.24
+
+
+springdoc:
+  api-docs:
+    enabled: ${HOJ_API_DOCS:false}
+  swagger-ui:
+    enabled: ${HOJ_API_DOCS:false}

@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.file;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.file.ImageManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +14,6 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.entity.group.Group;
-import top.hcode.hoj.service.file.ImageService;
 
 import java.util.Map;
 
@@ -26,14 +27,14 @@ import java.util.Map;
 public class ImageController {
 
     @Autowired
-    private ImageService imageService;
+    private ImageManager imageManager;
 
 
     @RequestMapping(value = "/upload-avatar", method = RequestMethod.POST)
     @RequiresAuthentication
     @ResponseBody
     public CommonResult<Map<Object, Object>> uploadAvatar(@RequestParam("image") MultipartFile image) {
-        return imageService.uploadAvatar(image);
+        return ApiCall.invoke(() -> CommonResult.successResponse(imageManager.uploadAvatar(image)));
     }
 
     @RequestMapping(value = "/upload-group-avatar", method = RequestMethod.POST)
@@ -41,7 +42,7 @@ public class ImageController {
     @ResponseBody
     public CommonResult<Group> uploadGroupAvatar(@RequestParam(value = "image", required = true) MultipartFile image,
                                                  @RequestParam(value = "gid", required = true) Long gid) {
-        return imageService.uploadGroupAvatar(image, gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(imageManager.uploadGroupAvatar(image, gid)));
     }
 
     @RequestMapping(value = "/upload-carouse-img", method = RequestMethod.POST)
@@ -49,7 +50,7 @@ public class ImageController {
     @ResponseBody
     @RequiresRoles("root")
     public CommonResult<Map<Object, Object>> uploadCarouselImg(@RequestParam("file") MultipartFile image) {
-        return imageService.uploadCarouselImg(image);
+        return ApiCall.invoke(() -> CommonResult.successResponse(imageManager.uploadCarouselImg(image)));
     }
 
 }

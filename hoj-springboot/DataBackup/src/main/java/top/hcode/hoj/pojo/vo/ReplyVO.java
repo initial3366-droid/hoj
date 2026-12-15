@@ -24,6 +24,8 @@ public class ReplyVO {
     @ApiModelProperty(value = "回复评论者用户名")
     private String fromName;
 
+    private String fromRealName;
+
     @ApiModelProperty(value = "回复评论者头像地址")
     private String fromAvatar;
 
@@ -41,6 +43,8 @@ public class ReplyVO {
 
     @ApiModelProperty(value = "被回复的用户名")
     private String toName;
+
+    private String toRealName;
 
     @ApiModelProperty(value = "被回复的用户头像地址")
     private String toAvatar;

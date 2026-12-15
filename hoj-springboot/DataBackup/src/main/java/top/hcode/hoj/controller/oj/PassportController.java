@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.PassportManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -12,10 +14,9 @@ import top.hcode.hoj.pojo.dto.RegisterDTO;
 import top.hcode.hoj.pojo.dto.ResetPasswordDTO;
 import top.hcode.hoj.pojo.vo.RegisterCodeVO;
 import top.hcode.hoj.pojo.vo.UserInfoVO;
-import top.hcode.hoj.service.oj.PassportService;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * @Author: Himit_ZH
@@ -28,7 +29,7 @@ public class PassportController {
 
 
     @Autowired
-    private PassportService passportService;
+    private PassportManager passportManager;
 
     /**
      * @param loginDto
@@ -40,7 +41,7 @@ public class PassportController {
     @PostMapping("/login")
     @AnonApi
     public CommonResult<UserInfoVO> login(@Validated @RequestBody LoginDTO loginDto, HttpServletResponse response, HttpServletRequest request) {
-        return passportService.login(loginDto, response, request);
+        return ApiCall.invoke(() -> CommonResult.successResponse(passportManager.login(loginDto, response, request, false)));
     }
 
     /**
@@ -52,7 +53,7 @@ public class PassportController {
     @RequestMapping(value = "/get-register-code", method = RequestMethod.GET)
     @AnonApi
     public CommonResult<RegisterCodeVO> getRegisterCode(@RequestParam(value = "email", required = true) String email) {
-        return passportService.getRegisterCode(email);
+        return ApiCall.invoke(() -> CommonResult.successResponse(passportManager.getRegisterCode(email)));
     }
 
 
@@ -66,7 +67,7 @@ public class PassportController {
     @PostMapping("/register")
     @AnonApi
     public CommonResult<Void> register(@Validated @RequestBody RegisterDTO registerDto) {
-        return passportService.register(registerDto);
+        return ApiCall.execute(() -> passportManager.register(registerDto));
     }
 
 
@@ -80,7 +81,7 @@ public class PassportController {
     @PostMapping("/apply-reset-password")
     @AnonApi
     public CommonResult<Void> applyResetPassword(@RequestBody ApplyResetPasswordDTO applyResetPasswordDto) {
-        return passportService.applyResetPassword(applyResetPasswordDto);
+        return ApiCall.execute(() -> passportManager.applyResetPassword(applyResetPasswordDto));
     }
 
 
@@ -94,7 +95,7 @@ public class PassportController {
     @PostMapping("/reset-password")
     @AnonApi
     public CommonResult<Void> resetPassword(@RequestBody ResetPasswordDTO resetPasswordDto) {
-        return passportService.resetPassword(resetPasswordDto);
+        return ApiCall.execute(() -> passportManager.resetPassword(resetPasswordDto));
     }
 
 
@@ -107,7 +108,8 @@ public class PassportController {
     @GetMapping("/logout")
     @RequiresAuthentication
     public CommonResult<Void> logout() {
-        return passportService.logout();
+        passportManager.logout();
+        return CommonResult.successResponse("登出成功");
     }
 
 }

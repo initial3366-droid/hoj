@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.ProblemManager;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +12,6 @@ import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.LastAcceptedCodeVO;
 import top.hcode.hoj.pojo.dto.PidListDTO;
 import top.hcode.hoj.pojo.vo.*;
-import top.hcode.hoj.service.oj.ProblemService;
 
 import java.util.*;
 
@@ -25,7 +26,7 @@ import java.util.*;
 public class ProblemController {
 
     @Autowired
-    private ProblemService problemService;
+    private ProblemManager problemManager;
 
     /**
      * @param currentPage
@@ -46,8 +47,7 @@ public class ProblemController {
                                                         @RequestParam(value = "tagId", required = false) List<Long> tagId,
                                                         @RequestParam(value = "difficulty", required = false) Integer difficulty,
                                                         @RequestParam(value = "oj", required = false) String oj) {
-
-        return problemService.getProblemList(limit, currentPage, keyword, tagId, difficulty, oj);
+        return CommonResult.successResponse(problemManager.getProblemList(limit, currentPage, keyword, tagId, difficulty, oj));
     }
 
     /**
@@ -59,7 +59,7 @@ public class ProblemController {
     @GetMapping("/get-random-problem")
     @AnonApi
     public CommonResult<RandomProblemVO> getRandomProblem() {
-        return problemService.getRandomProblem();
+        return ApiCall.invoke(() -> CommonResult.successResponse(problemManager.getRandomProblem()));
     }
 
     /**
@@ -72,7 +72,7 @@ public class ProblemController {
     @RequiresAuthentication
     @PostMapping("/get-user-problem-status")
     public CommonResult<HashMap<Long, Object>> getUserProblemStatus(@Validated @RequestBody PidListDTO pidListDto) {
-        return problemService.getUserProblemStatus(pidListDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(problemManager.getUserProblemStatus(pidListDto)));
     }
 
     /**
@@ -86,7 +86,7 @@ public class ProblemController {
     @AnonApi
     public CommonResult<ProblemInfoVO> getProblemInfo(@RequestParam(value = "problemId", required = true) String problemId,
                                                       @RequestParam(value = "gid", required = false) Long gid) {
-        return problemService.getProblemInfo(problemId, gid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(problemManager.getProblemInfo(problemId, gid)));
     }
 
     /**
@@ -100,7 +100,7 @@ public class ProblemController {
     @GetMapping("/get-last-ac-code")
     public CommonResult<LastAcceptedCodeVO> getUserLastAcceptedCode(@RequestParam(value = "pid") Long pid,
                                                                     @RequestParam(value = "cid", required = false) Long cid) {
-        return problemService.getUserLastAcceptedCode(pid, cid);
+        return CommonResult.successResponse(problemManager.getUserLastAcceptedCode(pid, cid));
     }
 
     /**
@@ -114,7 +114,7 @@ public class ProblemController {
     @GetMapping("/get-full-screen-problem-list")
     public CommonResult<List<ProblemFullScreenListVO>> getFullScreenProblemList(@RequestParam(value = "tid", required = false) Long tid,
                                                                                 @RequestParam(value = "cid", required = false) Long cid) {
-        return problemService.getFullScreenProblemList(tid, cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(problemManager.getFullScreenProblemList(tid, cid)));
     }
 
 }

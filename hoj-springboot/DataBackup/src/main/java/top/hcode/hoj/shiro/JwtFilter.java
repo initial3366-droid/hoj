@@ -25,10 +25,10 @@ import top.hcode.hoj.utils.JwtUtils;
 import top.hcode.hoj.utils.RedisUtils;
 import top.hcode.hoj.utils.ServiceContextUtils;
 
-import javax.servlet.ServletRequest;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
 
@@ -50,7 +50,7 @@ public class JwtFilter extends AuthenticatingFilter {
     @Override
     protected boolean isAccessAllowed(ServletRequest request, ServletResponse response, Object mappedValue) {
         HttpServletRequest httpRequest = WebUtils.toHttp(request);
-        WebUtils.saveRequest(httpRequest);
+        org.springframework.web.util.ServletRequestPathUtils.parseAndCache(httpRequest);
         WebApplicationContext ctx = RequestContextUtils.findWebApplicationContext(httpRequest);
         RequestMappingHandlerMapping mapping = ctx.getBean(
                 "requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
@@ -61,107 +61,66 @@ public class JwtFilter extends AuthenticatingFilter {
             AnonApi anonApi = ServiceContextUtils.getAnnotation(handlerClazz.getMethod(),
                     handlerClazz.getBeanType(),
                     AnonApi.class);
-            if (anonApi != null) {
-                // 即使api标记了不用登录，但如果请求头携带了token，可以尝试着进行登录验证。
-                String jwt = httpRequest.getHeader("Authorization");
-                if (StrUtil.isNotBlank(jwt)) {
-                    try {
-                        Claims claim = jwtUtils.getClaimByToken(jwt);
-                        if (claim == null || jwtUtils.isTokenExpired(claim.getExpiration())) {
-                            // 如果已经过期，则不进行登录尝试
-                            return true;
-                        }
-                        String userId = claim.getSubject();
-                        boolean hasToken = jwtUtils.hasToken(userId);
-                        // 缓存中不存在，说明了token失效，则不进行登录尝试
-                        if (!hasToken) {
-                            return true;
-                        }
-                        AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();
-                        if (userRolesVo == null) {
-                            // 尝试手动登录
-                            JwtToken jwtToken = new JwtToken(jwt);
-                            SecurityUtils.getSubject().login(jwtToken);
-                        }
-                    } catch (Exception ignored) {
-                        // 即使出错，也不影响正常访问无鉴权接口
+            if (anonApi == null) return false;
+            String raw = httpRequest.getHeader("Authorization");
+            if (StrUtil.isNotBlank(raw) && SecurityUtils.getSubject().getPrincipal() == null) {
+                try {
+                    var token = JwtToken.verify(raw, jwtUtils);
+                    if (token != null && jwtUtils.hasToken(token.claims())) {
+                        SecurityUtils.getSubject().login(token);
                     }
+                } catch (Exception ignored) {
+                    // Public endpoints also support anonymous access.
                 }
-                return true;
-            } else {
-                return false;
             }
+            return true;
         } catch (Exception e) {
-            return true;
+            return false;
         }
     }
 
     @Override
-    protected AuthenticationToken createToken(ServletRequest servletRequest, ServletResponse servletResponse) throws Exception {
-        // 获取 token
-        HttpServletRequest request = (HttpServletRequest) servletRequest;
-        String jwt = request.getHeader("Authorization");
-        if (StrUtil.isBlank(jwt)) {
-            return null;
-        }
-        return new JwtToken(jwt);
+    protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) {
+        return (JwtToken) request.getAttribute(JwtToken.class.getName());
     }
-
 
     @Override
-    protected boolean onAccessDenied(ServletRequest servletRequest, ServletResponse servletResponse) throws Exception {
-        HttpServletRequest request = (HttpServletRequest) servletRequest;
-        String token = request.getHeader("Authorization");
-        if (StrUtil.isBlank(token)) {
-            return true;
-        } else {
-            // 判断是否已过期
-            Claims claim = jwtUtils.getClaimByToken(token);
-            if (claim == null || jwtUtils.isTokenExpired(claim.getExpiration())) {
-                return this.onLoginFailure(null,
-                        new AuthenticationException("登录状态已失效，请重新登录！"), servletRequest, servletResponse);
-            }
-            String userId = claim.getSubject();
-
-            // 如果校验请求携带的token 与 redis缓存对应的token
-            // 那就会造成一个地方登录，另一个地方老的token就直接失效。
-            // 对于OJ来说，允许多地方登录在线。
-            boolean hasToken = jwtUtils.hasToken(userId);
-            if (!hasToken) {
-                return this.onLoginFailure(null,
-                        new AuthenticationException("登录状态已失效，请重新登录！"), servletRequest, servletResponse);
-            }
-            if (!redisUtils.hasKey(ShiroConstant.SHIRO_TOKEN_REFRESH + userId)) {
-                //过了需更新token时间，但是还未过期，则进行token刷新
-                HttpServletResponse httpResponse = (HttpServletResponse) servletResponse;
-                HttpServletRequest httpRequest = (HttpServletRequest) servletRequest;
-                this.refreshToken(httpRequest, httpResponse, userId);
+    protected boolean onAccessDenied(ServletRequest request, ServletResponse response) throws Exception {
+        HttpServletRequest http = WebUtils.toHttp(request);
+        String raw = http.getHeader("Authorization");
+        if (StrUtil.isBlank(raw)) return true;
+        JwtToken token = JwtToken.verify(raw, jwtUtils);
+        if (token != null) {
+            String uid = token.uid();
+            var session = redisUtils.getAll(ShiroConstant.SHIRO_TOKEN_KEY + uid, ShiroConstant.SHIRO_TOKEN_REFRESH + uid);
+            if (session != null && token.claims().get("sid").equals(session.get(0))) {
+                if (session.get(1) == null) refreshToken(http, WebUtils.toHttp(response), token.claims());
+                request.setAttribute(JwtToken.class.getName(), token);
+                try {
+                    return executeLogin(request, response);
+                } finally {
+                    request.removeAttribute(JwtToken.class.getName());
+                }
             }
         }
-        // 执行自动登录
-        return executeLogin(servletRequest, servletResponse);
+        return onLoginFailure(null, new AuthenticationException("登录状态已失效，请重新登录！"), request, response);
     }
 
-    /**
-     * 刷新Token，并更新token到前端
-     *
-     * @param request
-     * @param userId
-     * @param response
-     * @return
-     */
-    private void refreshToken(HttpServletRequest request, HttpServletResponse response, String userId) throws IOException {
+    private void refreshToken(HttpServletRequest request, HttpServletResponse response, Claims claim) throws IOException {
+        String userId = claim.getSubject();
         String requestId = UUID.randomUUID().toString();
         boolean locked = redisUtils.getLock(ShiroConstant.SHIRO_TOKEN_LOCK + userId, 20, requestId);// 获取锁20s
-        if (locked) {
-            String newToken = jwtUtils.generateToken(userId);
+        if (!locked) return;
+        try {
+            String newToken = jwtUtils.refreshToken(claim);
             response.setHeader("Access-Control-Allow-Credentials", "true");
             response.setHeader("Authorization", newToken); //放到信息头部
             response.setHeader("Access-Control-Expose-Headers", "Refresh-Token,Authorization,Url-Type"); //让前端可用访问
             response.setHeader("Url-Type", request.getHeader("Url-Type")); // 为了前端能区别请求来源
             response.setHeader("Refresh-Token", "true"); //告知前端需要刷新token
+        } finally {
+            redisUtils.releaseLock(ShiroConstant.SHIRO_TOKEN_LOCK + userId, requestId);
         }
-        redisUtils.releaseLock(ShiroConstant.SHIRO_TOKEN_LOCK + userId, requestId);
     }
 
 

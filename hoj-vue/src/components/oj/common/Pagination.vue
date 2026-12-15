@@ -6,6 +6,7 @@
       :total="total"
       :pager-count="5"
       :page-size="pageSize"
+      :disabled="disabled"
       @current-change="onChange"
       @size-change="onPageSizeChange"
       :layout="layout"
@@ -31,7 +32,11 @@ export default {
     pageSizes: {
       required: false,
       type: Array,
-      default: [10, 15, 30, 50, 100],
+      default: () => [10, 15, 30, 50, 100],
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
     },
     showSizer: {
       required: false,

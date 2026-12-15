@@ -5,7 +5,7 @@ import cn.hutool.core.lang.Validator;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.SecureUtil;
+import top.hcode.hoj.utils.AccountPasswords;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.apache.shiro.SecurityUtils;
@@ -38,11 +38,11 @@ import top.hcode.hoj.utils.IpUtils;
 import top.hcode.hoj.utils.JwtUtils;
 import top.hcode.hoj.utils.RedisUtils;
 
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 /**
  * @Author: Himit_ZH
@@ -51,6 +51,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class PassportManager {
+
+    @Resource
+    private AccountPasswords passwords;
 
     @Resource
     private RedisUtils redisUtils;
@@ -82,19 +85,22 @@ public class PassportManager {
     @Resource
     private NoticeManager noticeManager;
 
-    public UserInfoVO login(LoginDTO loginDto, HttpServletResponse response, HttpServletRequest request) throws StatusFailException {
-        // 去掉账号密码首尾的空格
-        loginDto.setPassword(loginDto.getPassword().trim());
-        loginDto.setUsername(loginDto.getUsername().trim());
+    public UserInfoVO login(LoginDTO loginDto, HttpServletResponse response, HttpServletRequest request,
+                            boolean admin) throws StatusFailException, StatusAccessDeniedException {
+        // Keep each client's existing whitespace and length rules.
+        if (!admin) {
+            loginDto.setPassword(loginDto.getPassword().trim());
+            loginDto.setUsername(loginDto.getUsername().trim());
+        }
 
         if (StringUtils.isEmpty(loginDto.getUsername()) || StringUtils.isEmpty(loginDto.getPassword())) {
             throw new StatusFailException("用户名或密码不能为空！");
         }
 
-        if (loginDto.getPassword().length() < 6 || loginDto.getPassword().length() > 20) {
+        if (!admin && (loginDto.getPassword().length() < 6 || loginDto.getPassword().length() > 20)) {
             throw new StatusFailException("密码长度应该为6~20位！");
         }
-        if (loginDto.getUsername().length() > 20) {
+        if (!admin && loginDto.getUsername().length() > 20) {
             throw new StatusFailException("用户名长度不能超过20位!");
         }
 
@@ -112,7 +118,7 @@ public class PassportManager {
             throw new StatusFailException("用户名或密码错误！请注意大小写！");
         }
 
-        if (!userRolesVo.getPassword().equals(SecureUtil.md5(loginDto.getPassword()))) {
+        if (!passwords.matches(loginDto.getPassword(), userRolesVo.getPassword())) {
             if (tryLoginCount == null) {
                 redisUtils.set(key, 1, 60 * 30); // 三十分钟不尝试，该限制会自动清空消失
             } else {
@@ -125,6 +131,22 @@ public class PassportManager {
             throw new StatusFailException("该账户已被封禁，请联系管理员进行处理！");
         }
 
+        var roles = userRolesVo.getRoles().stream().map(Role::getRole).toList();
+        if (admin && roles.stream().noneMatch(Set.of("admin", "root", "problem_admin")::contains)) {
+            throw new StatusAccessDeniedException("该账号并非管理员账号，无权登录！");
+        }
+        if (passwords.needsUpgrade(userRolesVo.getPassword())) {
+            boolean updated = userInfoEntityService.update(new UpdateWrapper<UserInfo>()
+                    .eq("uuid", userRolesVo.getUid()).eq("password", userRolesVo.getPassword())
+                    .set("password", passwords.encode(loginDto.getPassword())));
+            if (!updated) {
+                // A concurrent login may already have migrated the same account.
+                var current = userInfoEntityService.getById(userRolesVo.getUid());
+                if (current == null || !passwords.matches(loginDto.getPassword(), current.getPassword())) {
+                    throw new StatusFailException("账号信息已变更，请重新登录！");
+                }
+            }
+        }
         String jwt = jwtUtils.generateToken(userRolesVo.getUid());
         response.setHeader("Authorization", jwt); //放到信息头部
         response.setHeader("Access-Control-Expose-Headers", "Authorization");
@@ -145,10 +167,7 @@ public class PassportManager {
 
         UserInfoVO userInfoVo = new UserInfoVO();
         BeanUtil.copyProperties(userRolesVo, userInfoVo, "roles");
-        userInfoVo.setRoleList(userRolesVo.getRoles()
-                .stream()
-                .map(Role::getRole)
-                .collect(Collectors.toList()));
+        userInfoVo.setRoleList(roles);
         return userInfoVo;
     }
 
@@ -235,7 +254,7 @@ public class PassportManager {
         String uuid = IdUtil.simpleUUID();
         //为新用户设置uuid
         registerDto.setUuid(uuid);
-        registerDto.setPassword(SecureUtil.md5(registerDto.getPassword().trim())); // 将密码MD5加密写入数据库
+        registerDto.setPassword(passwords.encode(registerDto.getPassword().trim()));
         registerDto.setUsername(registerDto.getUsername().trim());
         registerDto.setEmail(registerDto.getEmail().trim());
 
@@ -311,21 +330,28 @@ public class PassportManager {
         }
 
         String codeKey = Constants.Email.RESET_PASSWORD_KEY_PREFIX.getValue() + username;
-        if (!redisUtils.hasKey(codeKey)) {
+        Object expected = redisUtils.get(codeKey);
+        if (expected == null) {
             throw new StatusFailException("重置密码链接不存在或已过期，请重新发送重置邮件");
         }
 
-        if (!redisUtils.get(codeKey).equals(code)) { //验证码判断
+        if (!code.equals(expected)) { //验证码判断
             throw new StatusFailException("重置密码的验证码不正确，请重新输入");
         }
 
+        var user = userInfoEntityService.getOne(new QueryWrapper<UserInfo>()
+                .select("uuid", "password").eq("username", username));
+        if (user == null || !redisUtils.deleteIfEqual(codeKey, code)) {
+            throw new StatusFailException("重置密码链接已失效，请重新发送重置邮件");
+        }
         UpdateWrapper<UserInfo> userInfoUpdateWrapper = new UpdateWrapper<>();
-        userInfoUpdateWrapper.eq("username", username).set("password", SecureUtil.md5(password));
+        userInfoUpdateWrapper.eq("uuid", user.getUuid()).eq("password", user.getPassword())
+                .set("password", passwords.replace(password, user.getPassword()));
         boolean isOk = userInfoEntityService.update(userInfoUpdateWrapper);
         if (!isOk) {
             throw new StatusFailException("重置密码失败");
         }
-        redisUtils.del(codeKey);
+        userRoleEntityService.deleteCache(user.getUuid(), true);
     }
 
     public void logout() {

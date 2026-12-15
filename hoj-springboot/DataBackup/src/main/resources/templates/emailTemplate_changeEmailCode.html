@@ -16,7 +16,7 @@
                box-shadow: 0px 0px 20px 0px rgba(0, 0, 0, 0.18);">
             <header style="overflow: hidden;">
                 <center>
-                    <img style="width:100%;z-index: 666;"
+                    <img width="640" style="display:block;width:80%;max-width:640px;height:auto;"
                          th:src="${EMAIL_BACKGROUND_IMG}">
                 </center>
             </header>
@@ -63,7 +63,7 @@
                     </div>
                     <p style="font-size: 12px;text-align: center;color: #999; ">
                         欢迎常来访问！<br>
-                        © 2022 <a style="text-decoration:none; color:#1bc3fb " th:href="${OJ_URL}" rel="noopener"
+                        © [[${#dates.year(#dates.createNow())}]] <a style="text-decoration:none; color:#1bc3fb " th:href="${OJ_URL}" rel="noopener"
                                   target="_blank" th:text="${OJ_NAME}"></a>
                     </p>
                     <p></p>

@@ -339,16 +339,14 @@ export default {
     refreshGeneralSystemInfo() {
       api.admin_getGeneralSystemInfo().then(
         (res) => {
-          this.generalInfo = res.data.data;
-          this.generalInfo.backupService[0][
-            'backupCores'
-          ] = this.generalInfo.backupCores;
-          this.generalInfo.backupService[0][
-            'backupPercentCpuLoad'
-          ] = this.generalInfo.backupPercentCpuLoad;
-          this.generalInfo.backupService[0][
-            'backupPercentMemoryLoad'
-          ] = this.generalInfo.backupPercentMemoryLoad;
+          const info = res.data.data;
+          const [first] = info.backupService;
+          if (first) {
+            first.backupCores = info.backupCores;
+            first.backupPercentCpuLoad = info.backupPercentCpuLoad;
+            first.backupPercentMemoryLoad = info.backupPercentMemoryLoad;
+          }
+          this.generalInfo = info;
         },
         () => {
           clearInterval(this.intervalId);

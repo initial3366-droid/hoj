@@ -201,7 +201,7 @@
                           type="info"
                           class="author-name"
                           @click="goUserHome(problemData.problem.author)"
-                        >{{ problemData.problem.author }}</el-link></span><br />
+                        >{{ problemData.authorRealName | authorName }}</el-link></span><br />
                     </template>
                   </div>
                 </div>

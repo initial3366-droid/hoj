@@ -1,14 +1,15 @@
 package top.hcode.hoj.controller.oj;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.ContestScoreboardManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springframework.web.bind.annotation.*;
 import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.ContestRankDTO;
 import top.hcode.hoj.pojo.vo.ContestOutsideInfoVO;
-import top.hcode.hoj.service.oj.ContestScoreboardService;
 
-import javax.annotation.Resource;
 
 /**
  * @Author: Himit_ZH
@@ -21,8 +22,8 @@ import javax.annotation.Resource;
 @AnonApi
 public class ContestScoreboardController {
 
-    @Resource
-    private ContestScoreboardService contestScoreboardService;
+    @Autowired
+    private ContestScoreboardManager contestScoreboardManager;
 
     /**
      * @param cid 比赛id
@@ -33,7 +34,7 @@ public class ContestScoreboardController {
      */
     @GetMapping("/get-contest-outsize-info")
     public CommonResult<ContestOutsideInfoVO> getContestOutsideInfo(@RequestParam(value = "cid", required = true) Long cid) {
-        return contestScoreboardService.getContestOutsideInfo(cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestScoreboardManager.getContestOutsideInfo(cid)));
     }
 
     /**
@@ -44,6 +45,6 @@ public class ContestScoreboardController {
      */
     @PostMapping("/get-contest-outside-scoreboard")
     public CommonResult<IPage> getContestOutsideScoreboard(@RequestBody ContestRankDTO contestRankDto) {
-        return contestScoreboardService.getContestOutsideScoreboard(contestRankDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestScoreboardManager.getContestOutsideScoreboard(contestRankDto)));
     }
 }

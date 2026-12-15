@@ -1,0 +1,131 @@
+name: hoj-modern
+
+x-runtime: &runtime
+  TZ: Asia/Shanghai
+  SPRING_PROFILES_ACTIVE: prod,standalone
+  SPRING_CLOUD_NACOS_CONFIG_ENABLED: "false"
+  SPRING_CLOUD_NACOS_DISCOVERY_ENABLED: "false"
+  SPRING_CLOUD_NACOS_CONFIG_IMPORTCHECK_ENABLED: "false"
+  HOJ_CONFIG_IMPORT: optional:classpath:standalone.properties
+  MYSQL_HOST: ${MYSQL_HOST:?Set MYSQL_HOST}
+  MYSQL_PORT: ${MYSQL_PORT:-3306}
+  MYSQL_DATABASE_NAME: ${MYSQL_DATABASE_NAME:-hoj}
+  MYSQL_USERNAME: ${MYSQL_USERNAME:?Set MYSQL_USERNAME}
+  MYSQL_ROOT_PASSWORD: ${HOJ_DB_PASSWORD:?Set HOJ_DB_PASSWORD}
+  HOJ_JUDGE_TOKEN: ${JUDGE_TOKEN:?Set JUDGE_TOKEN}
+  JAVA_TOOL_OPTIONS: -Xms128m -Xmx512m
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  sandbox:
+    image: ${SANDBOX_IMAGE:-hoj-judge-pch:local}
+    platform: linux/amd64
+    privileged: true
+    restart: unless-stopped
+    networks: [execution]
+    entrypoint: ["/bin/sh", "-c", "chmod u+x /judge/server/Sandbox-amd64 && exec /judge/server/Sandbox-amd64 --silent=true --file-timeout=5m --parallelism=${MAX_TASK_NUM:-2}"]
+    volumes:
+      - "${HOJ_DATA_DIRECTORY:?Set HOJ_DATA_DIRECTORY}/testcase:/judge/test_case:ro"
+      - "${HOJ_DATA_DIRECTORY}/judge/run:/judge/run"
+      - "${HOJ_DATA_DIRECTORY}/judge/spj:/judge/spj:ro"
+      - "${HOJ_DATA_DIRECTORY}/judge/interactive:/judge/interactive:ro"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5050/version"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  judge:
+    image: eclipse-temurin:21-jre
+    restart: unless-stopped
+    networks: [default, execution]
+    depends_on:
+      sandbox:
+        condition: service_healthy
+    environment:
+      <<: *runtime
+      JUDGE_SERVER_IP: judge
+      JUDGE_SERVER_PORT: "8088"
+      JUDGE_SERVER_NAME: hoj-judge-1
+      REMOTE_JUDGE_OPEN: "false"
+      HOJ_CPP_PCH: "${HOJ_CPP_PCH:-true}"
+      HOJ_COMPILE_REUSE: "${HOJ_COMPILE_REUSE:-true}"
+      HOJ_SANDBOX_URL: http://sandbox:5050
+      MAX_TASK_NUM: "${MAX_TASK_NUM:-2}"
+    command: ["java","-jar","/app.jar"]
+    volumes:
+      - "./artifacts/judge.jar:/app.jar:ro"
+      - "${HOJ_DATA_DIRECTORY}/testcase:/judge/test_case"
+      - "${HOJ_DATA_DIRECTORY}/judge:/judge"
+    healthcheck:
+      test: ["CMD-SHELL","bash -c 'exec 3<>/dev/tcp/127.0.0.1/8088'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    image: eclipse-temurin:21-jre
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      judge:
+        condition: service_healthy
+    environment:
+      <<: *runtime
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      HOJ_PASSWORD_UPGRADE: "${HOJ_PASSWORD_UPGRADE:-false}"
+      HOJ_JWT_SECRET: ${JWT_TOKEN_SECRET:?Set JWT_TOKEN_SECRET}
+      HOJ_STATIC_NODE: judge:8088
+      HOJ_DURABLE_ENABLED: "true"
+      HOJ_DURABLE_CONTESTS: "${HOJ_DURABLE_CONTESTS:-true}"
+      HOJ_DURABLE_ACCEPT: "${HOJ_DURABLE_ACCEPT:-true}"
+      OPEN_REMOTE_JUDGE: "false"
+    command: ["java","-jar","/app.jar"]
+    volumes:
+      - "./artifacts/backend.jar:/app.jar:ro"
+      - "${HOJ_DATA_DIRECTORY}/testcase:/hoj/testcase"
+      - "${HOJ_DATA_DIRECTORY}/file:/hoj/file"
+      - "${HOJ_DATA_DIRECTORY}/log/backend:/hoj/log/backend"
+    healthcheck:
+      test: ["CMD-SHELL","bash -c 'exec 3<>/dev/tcp/127.0.0.1/6688'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    image: himitzh/hoj_frontend:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SERVER_NAME: ${HOJ_DOMAIN:-localhost}
+      BACKEND_SERVER_HOST: backend
+      BACKEND_SERVER_PORT: "6688"
+      USE_HTTPS: "false"
+    ports:
+      - "127.0.0.1:${HOJ_WEB_PORT:-18066}:80"
+    volumes:
+      - "./artifacts/frontend:/usr/share/nginx/html:ro"
+      - "./artifacts/scrollBoard:/usr/share/nginx/scrollBoard:ro"
+
+networks:
+  execution:
+    internal: true
+volumes:
+  redis:

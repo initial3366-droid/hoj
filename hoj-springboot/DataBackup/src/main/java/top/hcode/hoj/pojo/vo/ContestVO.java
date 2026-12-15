@@ -24,6 +24,8 @@ public class ContestVO implements Serializable {
     @ApiModelProperty(value = "创建者用户名")
     private String author;
 
+    private String authorRealName;
+
     @ApiModelProperty(value = "比赛标题")
     private String title;
 

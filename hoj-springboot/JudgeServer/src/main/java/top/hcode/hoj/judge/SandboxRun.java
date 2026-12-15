@@ -8,15 +8,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.BooleanUtils;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 import top.hcode.hoj.common.exception.SystemError;
 import top.hcode.hoj.util.Constants;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -66,7 +72,7 @@ public class SandboxRun {
     // 单例模式
     private static final SandboxRun instance = new SandboxRun();
 
-    private static final String SANDBOX_BASE_URL = "http://localhost:5050";
+    private static final String SANDBOX_BASE_URL = System.getenv().getOrDefault("HOJ_SANDBOX_URL", "http://localhost:5050");
 
     public static final HashMap<String, Integer> RESULT_MAP_STATUS = new HashMap<>();
 
@@ -163,16 +169,66 @@ public class SandboxRun {
         return null;
     }
 
+    // Static Go, Rust and C++23 binaries can exceed one MiB.
+    private static final int MAX_REUSABLE_BYTES = 8 * 1024 * 1024;
+
+    // A sandbox restart invalidates all outstanding handles. Never trust a cached ID alone.
+    static boolean reusable(String fileId) {
+        try {
+            return Boolean.TRUE.equals(restTemplate.execute(SANDBOX_BASE_URL + "/file/{0}", HttpMethod.GET, null,
+                    response -> {
+                        long length = response.getHeaders().getContentLength();
+                        if (length < 0) length = response.getBody().readNBytes(MAX_REUSABLE_BYTES + 1).length;
+                        return length > 0 && length <= MAX_REUSABLE_BYTES;
+                    }, fileId));
+        } catch (RestClientException unavailable) {
+            return false;
+        }
+    }
+
+    // Cached artifacts are immutable. Check the live handle without downloading the binary again.
+    static boolean fileExists(String fileId) {
+        try {
+            var files = restTemplate.getForObject(SANDBOX_BASE_URL + "/file", java.util.Map.class);
+            return files != null && files.containsKey(fileId);
+        } catch (RestClientException unavailable) {
+            return false;
+        }
+    }
+
     public static void delFile(String fileId) {
 
         try {
             restTemplate.delete(SANDBOX_BASE_URL + "/file/{0}", fileId);
-        } catch (RestClientResponseException ex) {
-            if (ex.getRawStatusCode() != 200) {
-                log.error("安全沙箱判题的删除内存中的文件缓存操作异常----------------->{}", ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            log.warn("Could not delete the cached sandbox file", ex);
+        }
+    }
+
+    static void saveExecutable(String fileId, Path executable) throws SystemError {
+        Path temporaryFile = null;
+        try {
+            Files.createDirectories(executable.getParent());
+            temporaryFile = Files.createTempFile(executable.getParent(), "judge-", ".tmp");
+            Path downloadPath = temporaryFile;
+            long size = restTemplate.execute(SANDBOX_BASE_URL + "/file/{0}", HttpMethod.GET, null,
+                    response -> Files.copy(response.getBody(), downloadPath, StandardCopyOption.REPLACE_EXISTING),
+                    fileId);
+            if (size == 0 || !temporaryFile.toFile().setExecutable(true)) {
+                throw new IOException("Sandbox produced an empty or non-executable file");
+            }
+            Files.move(temporaryFile, executable, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RestClientException ex) {
+            throw new SystemError("Could not save the compiled judge program.", null, ex.getMessage());
+        } finally {
+            if (temporaryFile != null) {
+                try {
+                    Files.deleteIfExists(temporaryFile);
+                } catch (IOException ex) {
+                    log.warn("Could not delete temporary judge program {}", temporaryFile, ex);
+                }
             }
         }
-
     }
 
     /**
@@ -215,9 +271,7 @@ public class SandboxRun {
      * @param envs              编译的环境变量
      * @param code              编译的源代码
      * @param extraFiles        编译所需的额外文件 key:文件名，value:文件内容
-     * @param needCopyOutCached 是否需要生成用户程序的缓存文件，即生成用户程序id
-     * @param needCopyOutExe    是否需要生成编译后的用户程序exe文件
-     * @param copyOutDir        生成编译后的用户程序exe文件的指定路径
+     * @param cacheExecutable 是否需要缓存编译后的可执行文件并返回其文件 ID
      * @MethodName compile
      * @Description 编译运行
      * @Return
@@ -233,9 +287,7 @@ public class SandboxRun {
                                     List<String> envs,
                                     String code,
                                     HashMap<String, String> extraFiles,
-                                    Boolean needCopyOutCached,
-                                    Boolean needCopyOutExe,
-                                    String copyOutDir) throws SystemError {
+                                    boolean cacheExecutable) throws SystemError {
         JSONObject cmd = new JSONObject();
         cmd.set("args", args);
         cmd.set("env", envs);
@@ -267,12 +319,8 @@ public class SandboxRun {
         cmd.set("copyIn", copyIn);
         cmd.set("copyOut", new JSONArray().put("stdout").put("stderr"));
 
-        if (needCopyOutCached) {
+        if (cacheExecutable) {
             cmd.set("copyOutCached", new JSONArray().put(exeName));
-        }
-
-        if (needCopyOutExe) {
-            cmd.set("copyOutDir", copyOutDir);
         }
 
         JSONObject param = new JSONObject();

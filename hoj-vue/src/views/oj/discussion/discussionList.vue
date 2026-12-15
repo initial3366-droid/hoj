@@ -97,17 +97,17 @@
                     @click="
                       getInfoByUsername(discussion.uid, discussion.author)
                     "
-                    :title="discussion.author"
+                    :title="discussion.authorRealName | authorName"
                   >
                     <avatar
-                      :username="discussion.author"
+                      :username="discussion.authorRealName | authorName"
                       :inline="true"
                       :size="24"
                       color="#FFF"
                       class="user-avatar"
                       :src="discussion.avatar"
                     ></avatar>
-                    <span class="pl">{{ discussion.author }}</span>
+                    <span class="pl">{{ discussion.authorRealName | authorName }}</span>
                   </a>
                   <span
                     class="role-root role"

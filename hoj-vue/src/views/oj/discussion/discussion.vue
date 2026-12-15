@@ -18,17 +18,17 @@
             <a
               class="c999"
               @click="getInfoByUsername(discussion.uid, discussion.author)"
-              :title="discussion.author"
+              :title="discussion.authorRealName | authorName"
             >
               <avatar
-                :username="discussion.author"
+                :username="discussion.authorRealName | authorName"
                 :inline="true"
                 :size="26"
                 color="#FFF"
                 class="user-avatar"
                 :src="discussion.avatar"
               ></avatar>
-              <span class="user-name">{{ discussion.author }}</span>
+              <span class="user-name">{{ discussion.authorRealName | authorName }}</span>
             </a>
             <span v-if="discussion.titleName">
               <el-tag effect="dark" size="small" :color="discussion.titleColor">

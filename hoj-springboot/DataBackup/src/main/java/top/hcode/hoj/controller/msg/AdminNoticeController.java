@@ -1,5 +1,8 @@
 package top.hcode.hoj.controller.msg;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.msg.AdminNoticeManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -7,9 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.entity.msg.AdminSysNotice;
 import top.hcode.hoj.pojo.vo.AdminSysNoticeVO;
-import top.hcode.hoj.service.msg.AdminNoticeService;
 
-import javax.annotation.Resource;
 
 /**
  * @Author: Himit_ZH
@@ -20,8 +21,8 @@ import javax.annotation.Resource;
 @RequestMapping("/api/admin/msg")
 public class AdminNoticeController {
 
-    @Resource
-    private AdminNoticeService adminNoticeService;
+    @Autowired
+    private AdminNoticeManager adminNoticeManager;
 
     @GetMapping("/notice")
     @RequiresAuthentication
@@ -29,16 +30,14 @@ public class AdminNoticeController {
     public CommonResult<IPage<AdminSysNoticeVO>> getSysNotice(@RequestParam(value = "limit", required = false) Integer limit,
                                                               @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                               @RequestParam(value = "type", required = false) String type) {
-
-        return adminNoticeService.getSysNotice(limit, currentPage, type);
+        return CommonResult.successResponse(adminNoticeManager.getSysNotice(limit, currentPage, type));
     }
 
     @PostMapping("/notice")
     @RequiresAuthentication
     @RequiresRoles("root")
     public CommonResult<Void> addSysNotice(@RequestBody AdminSysNotice adminSysNotice) {
-
-        return adminNoticeService.addSysNotice(adminSysNotice);
+        return ApiCall.execute(() -> adminNoticeManager.addSysNotice(adminSysNotice));
     }
 
 
@@ -46,8 +45,7 @@ public class AdminNoticeController {
     @RequiresAuthentication
     @RequiresRoles("root")
     public CommonResult<Void> deleteSysNotice(@RequestParam("id") Long id) {
-
-        return adminNoticeService.deleteSysNotice(id);
+        return ApiCall.execute(() -> adminNoticeManager.deleteSysNotice(id));
     }
 
 
@@ -55,7 +53,6 @@ public class AdminNoticeController {
     @RequiresAuthentication
     @RequiresRoles("root")
     public CommonResult<Void> updateSysNotice(@RequestBody AdminSysNotice adminSysNotice) {
-
-        return adminNoticeService.updateSysNotice(adminSysNotice);
+        return ApiCall.execute(() -> adminNoticeManager.updateSysNotice(adminSysNotice));
     }
 }

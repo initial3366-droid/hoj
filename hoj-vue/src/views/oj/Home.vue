@@ -1,11 +1,11 @@
 <template>
   <div>
-    <el-row :gutter="20">
+    <el-row :gutter="20" type="flex" class="home-top">
       <el-col
         :md="15"
         :sm="24"
       >
-        <el-card>
+        <el-card class="welcome-card">
           <div
             slot="header"
             class="content-center"
@@ -15,7 +15,7 @@
           </div>
           <el-carousel
             :interval="interval"
-            :height="srcHight"
+            height="var(--home-carousel-height)"
             class="img-carousel"
             arrow="always"
             indicator-position="outside"
@@ -25,8 +25,9 @@
               :key="index"
             >
               <el-image
+                class="carousel-image"
                 :src="item.url"
-                fit="fill"
+                fit="cover"
               >
                 <div
                   slot="error"
@@ -38,6 +39,62 @@
             </el-carousel-item>
           </el-carousel>
         </el-card>
+      </el-col>
+      <el-col :md="9" :sm="24">
+        <el-card class="weekly-rank">
+          <h2 id="weekly-rank-title" slot="header" class="panel-title home-title weekly-rank-title">
+            <i class="el-icon-s-data" aria-hidden="true"></i> {{ $t('m.Recent_7_Days_AC_Rank') }}
+          </h2>
+          <vxe-table
+            border="inner"
+            highlight-hover-row
+            stripe
+            auto-resize
+            row-id="uid"
+            role="region"
+            aria-labelledby="weekly-rank-title"
+            :loading="loading.recent7ACRankLoading"
+            :empty-text="$t('m.No_Data')"
+            :data="recentUserACRecord"
+          >
+            <vxe-table-column :title="$t('m.NavBar_Rank')" width="64" align="center">
+              <template v-slot="{ rowIndex }">
+                <span class="rank-position" :class="rankMedals[rowIndex]">{{ rowIndex + 1 }}</span>
+              </template>
+            </vxe-table-column>
+            <vxe-table-column field="username" :title="$t('m.User')" min-width="110">
+              <template v-slot="{ row }">
+                <div class="rank-user">
+                  <avatar
+                    :username="row.nickname || row.username"
+                    :size="32"
+                    color="#fff"
+                    :src="row.avatar"
+                    class="rank-avatar"
+                    aria-hidden="true"
+                  />
+                  <router-link
+                    :to="{ name: 'UserHome', query: { uid: row.uid, username: row.username } }"
+                    class="rank-name"
+                    :class="{ 'has-title': row.titleName }"
+                  >{{ row.nickname || row.username }}</router-link>
+                  <el-tag v-if="row.titleName" size="mini" effect="dark" :color="row.titleColor" class="rank-user-title">
+                    {{ row.titleName }}
+                  </el-tag>
+                </div>
+              </template>
+            </vxe-table-column>
+            <vxe-table-column field="ac" :title="$t('m.Weekly_Rank_Solved')" width="80" align="right">
+              <template v-slot="{ row }">
+                <span class="rank-count" :class="{ 'rank-count-active': row.ac > 0 }">{{ row.ac }}</span>
+              </template>
+            </vxe-table-column>
+          </vxe-table>
+        </el-card>
+      </el-col>
+    </el-row>
+    <el-row :gutter="20">
+      <el-col :md="15" :sm="24">
         <Announcements class="card-top"></Announcements>
         <SubmissionStatistic class="card-top"></SubmissionStatistic>
         <el-card class="card-top">
@@ -98,7 +155,7 @@
       <el-col
         :md="9"
         :sm="24"
-        class="phone-margin"
+        class="card-top"
       >
         <template v-if="contests.length">
           <el-card>
@@ -239,120 +296,7 @@
             </el-card>
           </el-card>
         </template>
-        <el-card :class="contests.length ? 'card-top' : ''">
-          <div
-            slot="header"
-            class="clearfix"
-          >
-            <span class="panel-title home-title">
-              <i class="el-icon-s-data"></i> {{ $t('m.Recent_7_Days_AC_Rank')}}
-            </span>
-          </div>
-          <vxe-table
-            border="inner"
-            stripe
-            auto-resize
-            align="center"
-            :data="recentUserACRecord"
-            max-height="500px"
-            :loading="loading.recent7ACRankLoading"
-          >
-            <vxe-table-column
-              type="seq"
-              min-width="50"
-            >
-              <template v-slot="{ rowIndex }">
-                <span :class="getRankTagClass(rowIndex)">{{ rowIndex + 1 }}
-                </span>
-                <span :class="'cite no' + rowIndex"></span>
-              </template>
-            </vxe-table-column>
-            <vxe-table-column
-              field="username"
-              :title="$t('m.Username')"
-              min-width="200"
-              align="left"
-            >
-              <template v-slot="{ row }">
-                <avatar
-                  :username="row.username"
-                  :inline="true"
-                  :size="25"
-                  color="#FFF"
-                  :src="row.avatar"
-                  class="user-avatar"
-                ></avatar>
-                <a
-                  @click="goUserHome(row.username, row.uid)"
-                  style="color:#2d8cf0;"
-                >{{ row.username }}</a>
-                <span
-                  style="margin-left:2px"
-                  v-if="row.titleName"
-                >
-                  <el-tag
-                    effect="dark"
-                    size="small"
-                    :color="row.titleColor"
-                  >
-                    {{ row.titleName }}
-                  </el-tag>
-                </span>
-              </template>
-            </vxe-table-column>
-            <vxe-table-column
-              field="ac"
-              :title="$t('m.AC')"
-              min-width="50"
-              align="left"
-            >
-            </vxe-table-column>
-          </vxe-table>
-        </el-card>
-        <el-card class="card-top">
-          <div
-            slot="header"
-            class="clearfix title"
-          >
-            <span class="home-title panel-title">
-              <i class="el-icon-monitor"></i> {{ $t('m.Supported_Remote_Online_Judge') }}
-            </span>
-          </div>
-          <el-row :gutter="20">
-            <el-col
-              :md="8"
-              :sm="24"
-              v-for="(oj, index) in remoteJudgeList"
-              :key="index"
-            >
-              <a
-                :href="oj.url"
-                target="_blank"
-              >
-                <el-tooltip
-                  :content="oj.name"
-                  placement="top"
-                >
-                  <el-image
-                    :src="oj.logo"
-                    fit="fill"
-                    class="oj-logo"
-                    :class="
-                      oj.status ? 'oj-normal ' + oj.name : 'oj-error ' + oj.name
-                    "
-                  >
-                    <div
-                      slot="error"
-                      class="image-slot"
-                    >
-                      <i class="el-icon-picture-outline"></i>
-                    </div>
-                  </el-image>
-                </el-tooltip>
-              </a>
-            </el-col>
-          </el-row>
-        </el-card>
+        <TeamAwards :class="{ 'card-top': contests.length }" />
       </el-col>
     </el-row>
   </div>
@@ -368,6 +312,7 @@ import {
 import { mapState, mapGetters } from "vuex";
 import Avatar from "vue-avatar";
 import myMessage from "@/common/message";
+import TeamAwards from "@/components/oj/home/TeamAwards.vue";
 const Announcements = () => import("@/components/oj/common/Announcements.vue");
 const SubmissionStatistic = () =>
   import("@/components/oj/home/SubmissionStatistic.vue");
@@ -376,6 +321,7 @@ export default {
   components: {
     Announcements,
     SubmissionStatistic,
+    TeamAwards,
     Avatar,
   },
   data() {
@@ -383,6 +329,7 @@ export default {
       interval: 5000,
       recentUpdatedProblems: [],
       recentUserACRecord: [],
+      rankMedals: ['rank-gold', 'rank-silver', 'rank-bronze'],
       CONTEST_STATUS_REVERSE: {},
       CONTEST_TYPE_REVERSE: {},
       contests: [],
@@ -396,60 +343,9 @@ export default {
           url:  require('@/assets/home1.jpeg'),
         },
       ],
-      srcHight: "440px",
-      remoteJudgeList: [
-        {
-          url: "http://acm.hdu.edu.cn",
-          name: "HDU",
-          logo: require("@/assets/hdu-logo.png"),
-          status: true,
-        },
-        {
-          url: "http://poj.org",
-          name: "POJ",
-          logo: require("@/assets/poj-logo.png"),
-          status: true,
-        },
-        {
-          url: "https://codeforces.com",
-          name: "Codeforces",
-          logo: require("@/assets/codeforces-logo.png"),
-          status: true,
-        },
-        {
-          url: "https://codeforces.com/gyms",
-          name: "GYM",
-          logo: require("@/assets/gym-logo.png"),
-          status: true,
-        },
-        {
-          url: "https://atcoder.jp",
-          name: "AtCoder",
-          logo: require("@/assets/atcoder-logo.png"),
-          status: true,
-        },
-        {
-          url: "https://www.spoj.com",
-          name: "SPOJ",
-          logo: require("@/assets/spoj-logo.png"),
-          status: true,
-        },
-        {
-          url: "https://loj.ac/",
-          name: "LibreOJ",
-          logo: require("@/assets/libre-logo.png"),
-          status: true,
-        },
-      ],
     };
   },
   mounted() {
-    let screenWidth = window.screen.width;
-    if (screenWidth < 768) {
-      this.srcHight = "200px";
-    } else {
-      this.srcHight = "440px";
-    }
     this.CONTEST_STATUS_REVERSE = Object.assign({}, CONTEST_STATUS_REVERSE);
     this.CONTEST_TYPE_REVERSE = Object.assign({}, CONTEST_TYPE_REVERSE);
     this.getHomeCarousel();
@@ -529,17 +425,8 @@ export default {
         },
       });
     },
-    goUserHome(username, uid) {
-      this.$router.push({
-        path: "/user-home",
-        query: { uid, username },
-      });
-    },
     getDuration(startTime, endTime) {
       return time.formatSpecificDuration(startTime, endTime);
-    },
-    getRankTagClass(rowIndex) {
-      return "rank-tag no" + (rowIndex + 1);
     },
   },
   computed: {
@@ -569,21 +456,6 @@ export default {
   font-weight: 500;
   line-height: 30px;
 }
-.oj-logo {
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
-  margin-bottom: 1rem;
-  padding: 0.5rem 1rem;
-  background: rgb(255, 255, 255);
-  min-height: 47px;
-}
-.oj-normal {
-  border-color: #409eff;
-}
-.oj-error {
-  border-color: #e65c47;
-}
-
 .el-carousel__item h3 {
   color: #475669;
   font-size: 14px;
@@ -655,7 +527,12 @@ li {
   float: right;
 }
 .img-carousel {
-  height: 490px;
+  --home-carousel-height: 540px;
+}
+.carousel-image {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 @media screen and (max-width: 768px) {
@@ -668,11 +545,7 @@ li {
     text-align: center;
   }
   .img-carousel {
-    height: 220px;
-    overflow: hidden;
-  }
-  .phone-margin {
-    margin-top: 20px;
+    --home-carousel-height: 260px;
   }
 }
 .title .el-link {
@@ -693,53 +566,77 @@ li {
 .contest .contest-description {
   margin-top: 25px;
 }
-span.rank-tag.no1 {
-  line-height: 24px;
-  background: #bf2c24;
+.home-top {
+  flex-wrap: wrap;
+}
+@media (min-width: 992px) {
+  .home-top > .el-col {
+    display: flex;
+    min-width: 0;
+  }
+  .welcome-card,
+  .weekly-rank {
+    width: 100%;
+  }
+}
+@media (max-width: 991px) {
+  .home-top > .el-col + .el-col {
+    margin-top: 20px;
+  }
 }
 
-span.rank-tag.no2 {
-  line-height: 24px;
-  background: #e67225;
+.weekly-rank-title {
+  margin: 0;
+  padding: 0;
 }
 
-span.rank-tag.no3 {
-  line-height: 24px;
-  background: #e6bf25;
-}
-
-span.rank-tag {
-  font: 16px/22px FZZCYSK;
-  min-width: 14px;
-  height: 22px;
-  padding: 0 4px;
+.rank-position,
+.rank-count {
+  display: inline-block;
+  min-width: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f2f3f5;
+  color: #606266;
   text-align: center;
-  color: #fff;
-  background: #000;
-  background: rgba(0, 0, 0, 0.6);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.user-avatar {
-  margin-right: 5px !important;
-  vertical-align: middle;
+
+.rank-position.rank-gold { background: #fdf2cc; color: #765200; }
+.rank-position.rank-silver { background: #e9eef4; color: #45566a; }
+.rank-position.rank-bronze { background: #fae9df; color: #87471f; }
+.rank-count-active { background: #eaf4ff; color: #1d65aa; }
+
+.rank-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.cite {
+
+.rank-avatar { flex: 0 0 auto; }
+
+.rank-name {
   display: block;
-  width: 14px;
-  height: 0;
-  margin: 0 auto;
-  margin-top: -3px;
-  border-right: 11px solid transparent;
-  border-bottom: 0 none;
-  border-left: 11px solid transparent;
+  min-width: 0;
+  color: #1d65aa;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.cite.no0 {
-  border-top: 5px solid #bf2c24;
+
+.rank-name.has-title {
+  flex: 0 0 auto;
+  max-width: calc(100% - 94px);
 }
-.cite.no1 {
-  border-top: 5px solid #e67225;
-}
-.cite.no2 {
-  border-top: 5px solid #e6bf25;
+
+.rank-name:hover,
+.rank-name:focus-visible { text-decoration: underline; }
+
+.rank-user-title {
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media screen and (min-width: 1050px) {

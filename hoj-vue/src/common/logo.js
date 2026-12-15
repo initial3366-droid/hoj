@@ -1,3 +1,5 @@
+export const SITE_LOGO_URL = 'https://picui.ogmua.cn/s1/2026/12/06/6b150f4424ce1.webp';
+
 export const LOGO = 
 "          _    _  _____ ____  _____  ______    \n"+
 "         | |  | |/ ____/ __ \|  __ \|  ____|   \n"+

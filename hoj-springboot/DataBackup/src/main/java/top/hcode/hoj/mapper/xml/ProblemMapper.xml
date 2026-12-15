@@ -51,7 +51,7 @@
                 and p.is_remote=false
             </if>
         </where>
-        order by length(p.problem_id) asc,p.problem_id asc
+        order by length(p.problem_id) desc, p.problem_id desc
     </select>
 
     <!-- 子查询 :为了防止分页总数据数出错-->

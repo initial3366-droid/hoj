@@ -60,7 +60,7 @@
           <p>{{ $t('m.Start_Time') }}: {{ row.startTime | localtime }}</p>
           <p>{{ $t('m.End_Time') }}: {{ row.endTime | localtime }}</p>
           <p>{{ $t('m.Created_Time') }}: {{ row.gmtCreate | localtime }}</p>
-          <p>{{ $t('m.Creator') }}: {{ row.author }}</p>
+          <p>{{ $t('m.Creator') }}: {{ row.authorRealName | authorName }}</p>
         </template>
       </vxe-table-column>
       <vxe-table-column min-width="150" :title="$t('m.Option')">

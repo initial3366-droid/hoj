@@ -85,8 +85,7 @@ module.exports = context => config({
                 children: [
                     'develop/db',
 					'develop/judge_dispatcher',
-					'develop/sandbox',
-					'develop/backend'
+					'develop/sandbox'
                 ]
             },
 			{

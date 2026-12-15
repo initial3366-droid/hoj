@@ -1,585 +1,494 @@
 <template>
-  <div class="container" v-loading="loading">
-    <div class="avatar-container">
-      <avatar
-        :username="profile.username"
-        :inline="true"
-        :size="130"
-        color="#FFF"
-        :src="profile.avatar"
-      ></avatar>
-    </div>
-    <el-card>
-      <div class="recent-login">
-        <el-tooltip
-          :content="profile.recentLoginTime | localtime"
-          placement="top"
-        >
-          <el-tag type="success" effect="plain" size="medium">
-            <i class="fa fa-circle">
-              {{ $t('m.Recent_login_time')
-              }}{{ profile.recentLoginTime | fromNow }}</i
-            >
-          </el-tag>
-        </el-tooltip>
-      </div>
-      <div class="user-info">
-        <p>
-          <span class="emphasis"
-            ><i class="fa fa-user-circle-o" aria-hidden="true"></i>
-            {{ profile.username }}</span
-          >
-          <span class="gender-male male" v-if="profile.gender == 'male'">
-            <i class="fa fa-mars"></i>
-          </span>
-          <span
-            class="gender-male female"
-            v-else-if="profile.gender == 'female'"
-          >
-            <i class="fa fa-venus"></i>
-          </span>
-        </p>
-        <p v-if="profile.titleName">
-          <span>
-            <el-tag effect="dark" size="small" :color="profile.titleColor">
-              {{ profile.titleName }}
-            </el-tag>
-          </span>
-        </p>
-        <p v-if="profile.nickname">
-          <span>
-            <el-tag
-              effect="plain"
-              size="small"
-              :type="nicknameColor(profile.nickname)"
-            >
-              {{ profile.nickname }}
-            </el-tag>
-          </span>
-        </p>
-        <span class="default-info" v-if="profile.school"
-          ><i class="fa fa-graduation-cap" aria-hidden="true"></i>
-          {{ profile.school }}</span
-        >
-        <span id="icons">
-          <a
-            :href="profile.github"
-            v-if="profile.github"
-            class="icon"
-            target="_blank"
-          >
-            <i class="fa fa-github"> {{ $t('m.Github') }}</i>
-          </a>
-          <a
-            :href="profile.blog"
-            v-if="profile.blog"
-            class="icon"
-            target="_blank"
-          >
-            <i class="fa fa-share-alt-square"> {{ $t('m.Blog') }}</i>
-          </a>
-        </span>
-        <hr id="split" />
-        <el-row :gutter="12">
-          <el-col :md="6" :sm="24">
-            <el-card shadow="always" class="submission">
-              <p>
-                <i class="fa fa-th" aria-hidden="true"></i>
-                {{ $t('m.UserHome_Submissions') }}
-              </p>
-              <p class="data-number">{{ profile.total }}</p>
-            </el-card>
-          </el-col>
-          <el-col :md="6" :sm="24">
-            <el-card shadow="always" class="solved">
-              <p>
-                <i class="fa fa-check-circle" aria-hidden="true"></i>
-                {{ $t('m.UserHome_Solved') }}
-              </p>
-              <p class="data-number">{{ profile.solvedList.length }}</p>
-            </el-card>
-          </el-col>
-          <el-col :md="6" :sm="24">
-            <el-card shadow="always" class="score">
-              <p>
-                <i class="fa fa-star" aria-hidden="true"></i>
-                {{ $t('m.UserHome_Score') }}
-              </p>
-              <p class="data-number">{{ getSumScore(profile.scoreList) }}</p>
-            </el-card>
-          </el-col>
-          <el-col :md="6" :sm="24">
-            <el-card shadow="always" class="rating">
-              <p>
-                <i class="fa fa-user-secret" aria-hidden="true"></i>
-                {{ $t('m.UserHome_Rating') }}
-              </p>
-              <p class="data-number">
-                {{ profile.rating ? profile.rating : '--' }}
-              </p>
-            </el-card>
-          </el-col>
-        </el-row>
-        <el-card style="margin-top:1rem;" v-if="loadingCalendarHeatmap">
-          <div class="card-title">
-            <i class="el-icon-data-analysis" style="color:#409eff">
-            </i>
-            {{ $t('m.Thermal_energy_table_submitted_in_the_last_year') }}
-          </div>
-          <calendar-heatmap 
-            :values="calendarHeatmapValue" 
-            :end-date="calendarHeatmapEndDate"
-            :tooltipUnit="$t('m.Calendar_Tooltip_Uint')"
-            :locale="calendarHeatLocale"
-            :range-color="['rgb(218, 226, 239)', '#9be9a8', '#40c463', '#30a14e', '#216e39']"
-          >
-          </calendar-heatmap>
-        </el-card>
-        <el-tabs type="card" style="margin-top:1rem;">
-          <el-tab-pane :label="$t('m.Personal_Profile')">
-            <div class="signature-body">
-              <Markdown 
-                v-if="profile.signature"
-                :isAvoidXss="true" 
-                :content="profile.signature">
-              </Markdown>
-              <div class="markdown-body" v-else>
-                <p>{{ $t('m.Not_set_yet') }}</p>
-              </div>
-            </div>
-          </el-tab-pane>
-          <el-tab-pane :label="$t('m.UserHome_Solved_Problems')"
-            ><div id="problems">
-              <el-card class="level-card"
-                v-if="profile.solvedGroupByDifficulty != null">
-                <div class="card-title" style="font-size: 1rem;">
-                  <i class="el-icon-set-up" style="color:#409eff">
-                  </i>
-                  {{ $t('m.Difficulty_Statistics') }}
+  <main class="user-home" v-loading="loading">
+    <el-tabs v-model="activeTab" class="profile-tabs" type="card" stretch>
+      <el-tab-pane :label="$t('m.Personal_Profile')" name="overview">
+        <div class="profile-overview">
+          <el-card class="profile-card">
+            <header class="profile-header">
+              <avatar
+                class="profile-avatar"
+                :username="displayName"
+                :inline="true"
+                :size="112"
+                :style="avatarStyle"
+                color="#fff"
+                :src="profile.avatar"
+              />
+              <div class="profile-identity">
+                <div class="profile-name">
+                  <h1>{{ displayName }}</h1>
+                  <i v-if="profile.gender === 'male'" class="fa fa-mars gender-male" aria-hidden="true"></i>
+                  <i v-else-if="profile.gender === 'female'" class="fa fa-venus gender-female" aria-hidden="true"></i>
+                  <el-tag v-if="profile.titleName" size="small" effect="dark" :color="profile.titleColor">{{ profile.titleName }}</el-tag>
+                  <el-tag v-if="extraNickname" size="small" effect="plain" type="info">{{ extraNickname }}</el-tag>
                 </div>
-                <el-collapse accordion>
-                  <el-collapse-item v-for="(level, key) in PROBLEM_LEVEL" :key="key">
-                    <template slot="title">
-                      <div style="width: 100%;text-align: left;">
-                        <el-tag
-                        effect="dark"
-                        :style="getLevelColor(key)"
-                        size="medium">
-                        {{ getLevelName(key) }}
-                        </el-tag>
-                        <span class="card-p-count">
-                          {{ getProblemListCount(profile.solvedGroupByDifficulty[key])}} {{$t('m.Problems')}}
-                        </span>
-                      </div>
-                    </template>
-                    <div class="btns">
-                      <div
-                        class="problem-btn"
-                        v-for="(value, index) in profile.solvedGroupByDifficulty[key]"
-                        :key="index"
-                      >
-                        <el-button 
-                          round
-                          :style="getLevelColor(key)"
-                          @click="goProblem(value.problemId)" 
-                          size="small">{{
-                          value.problemId
-                        }}</el-button>
-                      </div>
-                    </div>
-                  </el-collapse-item>
-                </el-collapse>
-              </el-card>
+                <p class="profile-class">
+                  <i class="fa fa-graduation-cap" aria-hidden="true"></i>
+                  <span>{{ $t('m.UserHome_Class') }} {{ (profile.school || '').trim() || '—' }}</span>
+                </p>
+                <div v-if="profile.github || profile.blog" class="profile-meta">
+                  <el-link v-if="profile.github" :href="profile.github" target="_blank" rel="noopener noreferrer"
+                    type="primary" icon="fa fa-github">{{ $t('m.Github') }}</el-link>
+                  <el-link v-if="profile.blog" :href="profile.blog" target="_blank" rel="noopener noreferrer"
+                    type="primary" icon="fa fa-share-alt-square">{{ $t('m.Blog') }}</el-link>
+                </div>
+              </div>
+              <div class="profile-summary">
+                <el-tooltip :disabled="!profile.recentLoginTime" :content="profile.recentLoginTime | localtime" placement="top">
+                  <el-tag class="recent-login" type="success" effect="plain">
+                    {{ $t('m.Recent_login_time') }}{{ profile.recentLoginTime ? formatRecentLogin : '—' }}
+                  </el-tag>
+                </el-tooltip>
+                <div class="signature-body">
+                  <Markdown v-if="profile.signature" :isAvoidXss="true" :content="profile.signature" />
+                  <p v-else class="empty-text">{{ $t('m.Not_set_yet') }}</p>
+                </div>
+              </div>
+            </header>
+          </el-card>
 
-              <template v-if="profile.solvedList.length">
-                  <el-divider><i class="el-icon-circle-check"></i></el-divider>
-                  <div>
-                    {{ $t('m.List_Solved_Problems') }}
-                    <el-button
-                      type="primary"
-                      icon="el-icon-refresh"
-                      circle
-                      size="mini"
-                      @click="freshProblemDisplayID"
-                    ></el-button>
-                  </div>
-                  <div class="btns">
-                    <div
-                      class="problem-btn"
-                      v-for="problemID of profile.solvedList"
-                      :key="problemID"
-                    >
-                      <el-button round @click="goProblem(problemID)" size="small">{{
-                        problemID
-                      }}</el-button>
-                    </div>
-                  </div>
-              </template>
-              <template v-else>
-                <p>{{ $t('m.UserHome_Not_Data') }}</p>
-              </template>
+          <section class="profile-stats">
+            <el-card v-for="stat in stats" :key="stat.key" :class="['stat-card', stat.key]" shadow="never">
+              <p class="stat-label"><i :class="stat.icon" aria-hidden="true"></i> {{ $t(stat.label) }}</p>
+              <p class="stat-value">{{ stat.value }}</p>
+            </el-card>
+          </section>
+
+          <el-card v-if="heatmapReady" class="profile-section heatmap-card" shadow="never">
+            <h2 slot="header" class="section-title">
+              <i class="el-icon-data-analysis" aria-hidden="true"></i>
+              {{ $t('m.Thermal_energy_table_submitted_in_the_last_year') }}
+            </h2>
+            <div ref="activityCalendar" class="heatmap-scroll" tabindex="0" role="region"
+              :aria-label="$t('m.Thermal_energy_table_submitted_in_the_last_year')">
+              <calendar-heatmap
+                :values="calendarValues"
+                :end-date="calendarEndDate"
+                :tooltipUnit="$t('m.Calendar_Tooltip_Uint')"
+                :locale="calendarLocale"
+                :range-color="['rgb(218, 226, 239)', '#9be9a8', '#40c463', '#30a14e', '#216e39']"
+              />
             </div>
-          </el-tab-pane>
-        </el-tabs>
-      </div>
-    </el-card>
-  </div>
+          </el-card>
+        </div>
+      </el-tab-pane>
+      <el-tab-pane :label="$t('m.UserHome_Solved_Problems')" name="solved" lazy>
+        <el-card class="profile-section" shadow="never">
+          <section class="solved-problems">
+            <template v-if="profile.solvedGroupByDifficulty">
+              <h2 class="section-title">
+                <i class="el-icon-set-up" aria-hidden="true"></i> {{ $t('m.Difficulty_Statistics') }}
+              </h2>
+              <el-collapse accordion>
+                <el-collapse-item v-for="(level, key) in problemLevels" :key="key">
+                  <template slot="title">
+                    <span class="difficulty-row">
+                      <el-tag effect="dark" :style="getLevelColor(key)">{{ getLevelName(key) }}</el-tag>
+                      <span>{{ solvedByDifficulty(key).length }} {{ $t('m.Problems') }}</span>
+                    </span>
+                  </template>
+                  <div class="problem-links">
+                    <el-button v-for="problem in solvedByDifficulty(key)" :key="problem.problemId"
+                      round :style="getLevelColor(key)" @click="goProblem(problem.problemId)">
+                      {{ problem.problemId }}
+                    </el-button>
+                  </div>
+                </el-collapse-item>
+              </el-collapse>
+            </template>
+            <template v-if="solvedList.length">
+              <div class="solved-heading">
+                <h2 class="section-title">{{ $t('m.List_Solved_Problems') }}</h2>
+                <el-button type="primary" icon="el-icon-refresh" circle
+                  :aria-label="$t('m.Refresh')" @click="freshProblemDisplayID" />
+              </div>
+              <div class="problem-links">
+                <el-button v-for="problemID in solvedList" :key="problemID" round @click="goProblem(problemID)">
+                  {{ problemID }}
+                </el-button>
+              </div>
+            </template>
+            <p v-else class="empty-text">{{ $t('m.UserHome_Not_Data') }}</p>
+          </section>
+        </el-card>
+      </el-tab-pane>
+    </el-tabs>
+  </main>
 </template>
+
 <script>
-import { mapActions } from 'vuex';
-import api from '@/common/api';
-import myMessage from '@/common/message';
-import { addCodeBtn } from '@/common/codeblock';
-import Avatar from 'vue-avatar';
-import 'vue-calendar-heatmap/dist/vue-calendar-heatmap.css'
+import { mapActions } from 'vuex'
+import Avatar from 'vue-avatar'
 import { CalendarHeatmap } from 'vue-calendar-heatmap'
-import { PROBLEM_LEVEL } from '@/common/constants';
-import utils from '@/common/utils';
-import Markdown from '@/components/oj/common/Markdown';
+import 'vue-calendar-heatmap/dist/vue-calendar-heatmap.css'
+import api from '@/common/api'
+import { addCodeBtn } from '@/common/codeblock'
+import { PROBLEM_LEVEL } from '@/common/constants'
+import myMessage from '@/common/message'
+import utils from '@/common/utils'
+import Markdown from '@/components/oj/common/Markdown'
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
 export default {
-  components: {
-    Avatar,
-    CalendarHeatmap,
-    Markdown
-  },
+  components: { Avatar, CalendarHeatmap, Markdown },
   data() {
     return {
-      profile: {
-        username: '',
-        nickname: '',
-        gender: '',
-        avatar: '',
-        school: '',
-        signature: '',
-        total: 0,
-        rating: 0,
-        score: 0,
-        solvedList: [],
-        solvedGroupByDifficulty:null,
-        calendarHeatLocale:null,
-        calendarHeatmapValue:[],
-        calendarHeatmapEndDate:'',
-        loadingCalendarHeatmap:false,
-        loading:false,
+      profile: {},
+      activeTab: 'overview',
+      loading: false,
+      profileRequest: 0,
+      heatmapReady: false,
+      calendarValues: [],
+      calendarEndDate: '',
+      problemLevels: PROBLEM_LEVEL,
+      avatarStyle: {
+        width: 'var(--profile-avatar-size)',
+        height: 'var(--profile-avatar-size)',
+        fontSize: 'var(--profile-avatar-type-size)',
       },
-      PROBLEM_LEVEL: {},
-    };
+    }
   },
-  created(){
-    const uid = this.$route.query.uid;
-    const username = this.$route.query.username;
-    api.getUserCalendarHeatmap(uid, username).then((res) => {
-      this.calendarHeatmapValue = res.data.data.dataList;
-      this.calendarHeatmapEndDate = res.data.data.endDate;
-      this.loadingCalendarHeatmap = true
-    });
-    this.PROBLEM_LEVEL = Object.assign({}, PROBLEM_LEVEL);
+  computed: {
+    displayName() {
+      return (this.profile.realname || '').trim() || (this.profile.nickname || '').trim() || '—'
+    },
+    formatRecentLogin() {
+      return this.$options.filters.fromNow(this.profile.recentLoginTime)
+    },
+    extraNickname() {
+      const nickname = (this.profile.nickname || '').trim()
+      return nickname === this.displayName ? '' : nickname
+    },
+    solvedList() {
+      return this.profile.solvedList || []
+    },
+    stats() {
+      return [
+        { key: 'submission', icon: 'fa fa-th', label: 'm.UserHome_Submissions', value: this.profile.total || 0 },
+        { key: 'solved', icon: 'fa fa-check-circle', label: 'm.UserHome_Solved', value: this.solvedList.length },
+        { key: 'score', icon: 'fa fa-star', label: 'm.UserHome_Score',
+          value: (this.profile.scoreList || []).reduce((total, score) => total + score, 0) },
+        { key: 'rating', icon: 'fa fa-user-secret', label: 'm.UserHome_Rating', value: this.profile.rating || '—' },
+      ]
+    },
+    calendarLocale() {
+      return {
+        months: MONTHS.map(key => this.$t('m.' + key)),
+        days: DAYS.map(key => this.$t('m.' + key)),
+        on: this.$t('m.on'),
+        less: this.$t('m.Less'),
+        more: this.$t('m.More'),
+      }
+    },
   },
   mounted() {
-    this.calendarHeatLocale = {
-          months: [
-            this.$i18n.t('m.Jan'),
-            this.$i18n.t('m.Feb'), 
-            this.$i18n.t('m.Mar'),
-            this.$i18n.t('m.Apr'),
-            this.$i18n.t('m.May'),
-            this.$i18n.t('m.Jun'),
-            this.$i18n.t('m.Jul'),
-            this.$i18n.t('m.Aug'),
-            this.$i18n.t('m.Sep'),
-            this.$i18n.t('m.Oct'),
-            this.$i18n.t('m.Nov'),
-            this.$i18n.t('m.Dec')
-          ],
-          days: [
-            this.$i18n.t('m.Sun'),
-            this.$i18n.t('m.Mon'),
-            this.$i18n.t('m.Tue'),
-            this.$i18n.t('m.Wed'),
-            this.$i18n.t('m.Thu'),
-            this.$i18n.t('m.Fri'),
-            this.$i18n.t('m.Sat')
-          ],
-          on: this.$i18n.t('m.on'),
-          less: this.$i18n.t('m.Less'),
-          more: this.$i18n.t('m.More')
-    }
-    this.init();
+    this.loadProfile()
+  },
+  watch: {
+    activeTab(tab) {
+      if (tab === 'overview') this.$nextTick(this.scrollHeatmapToLatest)
+    },
+    '$route.query'() {
+      this.activeTab = 'overview'
+      this.loadProfile()
+    },
   },
   methods: {
     ...mapActions(['changeDomTitle']),
-    init() {
-      const uid = this.$route.query.uid;
-      const username = this.$route.query.username;
-      this.loading = true;
-      api.getUserInfo(uid, username).then((res) => {
-        this.changeDomTitle({ title: res.data.username });
-        this.profile = res.data.data;
-        this.$nextTick((_) => {
-          addCodeBtn();
-        });
-        this.loading = false;
-      },(_)=>{
-        this.loading = false;
-      });
-
+    loadProfile() {
+      const { uid, username } = this.$route.query
+      const request = ++this.profileRequest
+      this.loading = true
+      this.heatmapReady = false
+      api.getUserInfo(uid, username).then(({ data }) => {
+        if (request !== this.profileRequest) return
+        this.profile = data.data
+        this.changeDomTitle({ title: this.displayName })
+        this.loading = false
+        this.$nextTick(addCodeBtn)
+      }, () => {
+        if (request !== this.profileRequest) return
+        this.profile = {}
+        this.loading = false
+      })
+      api.getUserCalendarHeatmap(uid, username).then(({ data }) => {
+        if (request !== this.profileRequest) return
+        this.calendarValues = data.data.dataList
+        this.calendarEndDate = data.data.endDate
+        this.heatmapReady = Boolean(this.calendarEndDate)
+        this.$nextTick(this.scrollHeatmapToLatest)
+      }, () => {})
+    },
+    scrollHeatmapToLatest() {
+      const calendar = this.$refs.activityCalendar
+      if (calendar) calendar.scrollLeft = calendar.scrollWidth
     },
     goProblem(problemID) {
-      this.$router.push({
-        name: 'ProblemDetails',
-        params: { problemID: problemID },
-      });
+      this.$router.push({ name: 'ProblemDetails', params: { problemID } })
     },
     freshProblemDisplayID() {
-      this.init();
-      myMessage.success(this.$i18n.t('m.Update_Successfully'));
+      this.loadProfile()
+      myMessage.success(this.$t('m.Update_Successfully'))
     },
-    getSumScore(scoreList) {
-      if (scoreList) {
-        var sum = 0;
-        for (let i = 0; i < scoreList.length; i++) {
-          sum += scoreList[i];
-        }
-        return sum;
-      }
+    getLevelColor: utils.getLevelColor,
+    getLevelName: utils.getLevelName,
+    solvedByDifficulty(level) {
+      return (this.profile.solvedGroupByDifficulty || {})[level] || []
     },
-    nicknameColor(nickname) {
-      let typeArr = ['', 'success', 'info', 'danger', 'warning'];
-      let index = nickname.length % 5;
-      return typeArr[index];
-    },
-    getLevelColor(difficulty) {
-      return utils.getLevelColor(difficulty);
-    },
-    getLevelName(difficulty) {
-      return utils.getLevelName(difficulty);
-    },
-    getProblemListCount(list){
-      if(!list){
-        return 0;
-      }else{
-        return list.length;
-      }
-    }
   },
-  watch: {
-    $route(newVal, oldVal) {
-      if (newVal !== oldVal) {
-        this.init();
-      }
-    },
-    "$store.state.language"(newVal,oldVal){
-      console.log(newVal,oldVal)
-      this.calendarHeatLocale = {
-          months: [
-            this.$i18n.t('m.Jan'),
-            this.$i18n.t('m.Feb'), 
-            this.$i18n.t('m.Mar'),
-            this.$i18n.t('m.Apr'),
-            this.$i18n.t('m.May'),
-            this.$i18n.t('m.Jun'),
-            this.$i18n.t('m.Jul'),
-            this.$i18n.t('m.Aug'),
-            this.$i18n.t('m.Sep'),
-            this.$i18n.t('m.Oct'),
-            this.$i18n.t('m.Nov'),
-            this.$i18n.t('m.Dec')
-          ],
-          days: [
-            this.$i18n.t('m.Sun'),
-            this.$i18n.t('m.Mon'),
-            this.$i18n.t('m.Tue'),
-            this.$i18n.t('m.Wed'),
-            this.$i18n.t('m.Thu'),
-            this.$i18n.t('m.Fri'),
-            this.$i18n.t('m.Sat')
-          ],
-          on: this.$i18n.t('m.on'),
-          less: this.$i18n.t('m.Less'),
-          more: this.$i18n.t('m.More')
-      }
-    }
-  },
-};
+}
 </script>
 
 <style scoped>
-.submission {
-  background: skyblue;
-  color: #fff;
-  font-size: 14px;
-}
-.solved {
-  background: #67c23a;
-  color: #fff;
-  font-size: 14px;
-}
-.score {
-  background: #e6a23c;
-  color: #fff;
-  font-size: 14px;
-}
-.rating {
-  background: #dd6161;
-  color: #fff;
-  font-size: 14px;
-}
-.default-info {
-  font-size: 13px;
-  padding-right: 5px;
-}
-.data-number {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.container p {
-  margin-top: 8px;
-  margin-bottom: 8px;
-}
-
-@media screen and (max-width: 1080px) {
-  .container {
-    position: relative;
-    width: 100%;
-    margin-top: 110px;
-    text-align: center;
-  }
-  .container .avatar-container {
-    position: absolute;
-    left: 50%;
-    transform: translate(-50%);
-    z-index: 1;
-    margin-top: -90px;
-  }
-  .container .recent-login {
-    text-align: center;
-    margin-top: 30px;
-  }
-}
-
-@media screen and (min-width: 1080px) {
-  .container {
-    position: relative;
-    width: 75%;
-    margin-top: 160px;
-    text-align: center;
-  }
-  .container .avatar-container {
-    position: absolute;
-    left: 50%;
-    transform: translate(-50%);
-    z-index: 1;
-    margin-top: -8%;
-  }
-  .container .recent-login {
-    position: absolute;
-    right: 1rem;
-    top: 0.5rem;
-  }
-  .container .user-info {
-    margin-top: 50px;
-  }
-}
-.container .avatar {
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  box-shadow: 0 1px 1px 0;
-}
-
-.container .emphasis {
-  font-size: 20px;
-  font-weight: 600;
-}
-#problems {
-  padding-left: 30px;
-  padding-right: 30px;
-  font-size: 18px;
-}
-.level-card{
-  width: calc(45% - 0.5em);
-  margin: 1rem auto;
-}
-@media (max-width: 768px){
-  .level-card{
-    margin: 1em 0;
-    width: 100%;
-  }
-  #problems{
-    padding-left: 0px;
-    padding-right: 0px;
-  }
-}
-.card-p-count{
-  float:right;
-  font-size: 1.1em;
-  font-weight: bolder;
-}
-.btns {
-  margin-top: 15px;
-}
-.problem-btn {
-  display: inline-block;
-  margin: 5px;
-}
-
-#icons .icon {
-  font-size: 13px !important;
-  padding: 0 10px;
-  color: #2196f3;
-}
-.signature-body {
-  background: #fff;
-  overflow: hidden;
+.user-home {
+  --profile-avatar-size: 112px;
+  --profile-avatar-type-size: 36px;
   width: 100%;
-  padding: 10px 10px;
-  text-align: left;
-  font-size: 14px;
-  line-height: 1.6;
+  min-width: 0;
 }
-.gender-male {
-  font-size: 16px;
-  margin-left: 5px;
-  color: white;
-  border-radius: 4px;
-  padding: 2px;
+
+.profile-overview {
+  display: grid;
+  gap: 24px;
 }
-.male {
-  background-color: #409eff;
+
+.profile-card /deep/ .el-card__body,
+.profile-section /deep/ .el-card__body {
+  padding: 24px 32px;
 }
-.female {
-  background-color: pink;
-}
-.card-title{
-  font-size: 1.2rem;
-  font-weight: 500;
+
+.profile-header {
+  display: flex;
   align-items: center;
-  text-align: left;
-  margin-bottom: 10px;
-}
-/deep/.vch__day__square {
-  cursor: pointer!important;
-  transition: all .2s ease-in-out!important;
-}
-/deep/.vch__day__square:hover{
-  height: 11px !important;
-  width: 11px !important;
+  flex-wrap: wrap;
+  gap: 16px 24px;
 }
 
-/deep/svg.vch__wrapper rect.vch__day__square:hover {
-  stroke: rgb(115, 179, 243) !important;
+.profile-avatar {
+  flex: 0 0 auto;
 }
 
-/deep/svg.vch__wrapper .vch__months__labels__wrapper text.vch__month__label,
-/deep/svg.vch__wrapper .vch__days__labels__wrapper text.vch__day__label,
-/deep/svg.vch__wrapper .vch__legend__wrapper text{
-  font-size: 0.5rem !important;
-  font-weight: 600 !important;
+.profile-identity {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
-/deep/rect{
+.profile-name,
+.profile-class,
+.profile-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-name h1 {
+  margin: 0;
+  color: #303133;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.profile-name .el-tag {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.profile-class {
+  margin: 4px 0 0;
+  color: #606266;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.profile-meta {
+  margin-top: 12px;
+}
+
+.gender-male { color: #409eff; }
+.gender-female { color: #cb4a74; }
+
+.profile-summary {
+  flex: 0 1 38%;
+  min-width: 0;
+  align-self: flex-start;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.recent-login {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stat-card /deep/ .el-card__body {
+  min-height: 128px;
+  padding: 24px;
+}
+
+.stat-label {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.stat-label i { margin-right: 4px; }
+.stat-card.submission { background-color: #87ceeb; color: #153748; }
+.stat-card.solved { background-color: #67c23a; color: #173d12; }
+.stat-card.score { background-color: #e6a23c; color: #432b0b; }
+.stat-card.rating { background-color: #dd6161; color: #371010; }
+
+.stat-value {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.section-title {
+  margin: 0;
+  color: #303133;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.section-title i { color: #409eff; }
+
+.profile-section /deep/ .el-card__header {
+  padding: 16px 32px;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.heatmap-scroll:focus-visible {
+  outline: 2px solid #409eff;
+  outline-offset: -2px;
+}
+
+.heatmap-scroll /deep/ svg.vch__wrapper {
+  display: block;
+  width: calc(100% - 24px);
+  min-width: 688px;
+  margin-right: 24px;
+  overflow: visible;
+}
+
+.heatmap-scroll /deep/ .vch__month__label:last-child {
+  text-anchor: end;
+  transform: translateX(6px);
+}
+
+.heatmap-scroll /deep/ rect.vch__day__square {
+  cursor: pointer;
   rx: 2;
   ry: 2;
+}
+
+.profile-tabs /deep/ .el-tabs__header {
+  margin-bottom: 16px;
+  background: #fff;
+}
+
+.profile-tabs /deep/ .el-tabs__item {
+  height: 48px;
+  line-height: 48px;
+  font-size: 16px;
+}
+
+.signature-body,
+.solved-problems {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.signature-body {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.signature-body /deep/ .markdown-body > :first-child { margin-top: 0; }
+.signature-body /deep/ .markdown-body > :last-child { margin-bottom: 0; }
+.empty-text { margin: 0; color: #606266; }
+.solved-problems .el-collapse { margin-top: 16px; }
+
+.solved-problems /deep/ .el-collapse-item__header {
+  min-height: 56px;
+  font-size: 16px;
+}
+
+.difficulty-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 12px;
+}
+
+.solved-heading,
+.problem-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.solved-heading {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+
+.problem-links .el-button {
+  max-width: 100%;
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .user-home {
+    --profile-avatar-size: 72px;
+    --profile-avatar-type-size: 24px;
+  }
+
+  .profile-overview { gap: 16px; }
+
+  .profile-card /deep/ .el-card__body,
+  .profile-section /deep/ .el-card__body,
+  .profile-section /deep/ .el-card__header,
+  .stat-card /deep/ .el-card__body {
+    padding: 16px;
+  }
+
+  .profile-header { gap: 12px; }
+  .profile-identity { flex: 1 1 0; }
+  .profile-name h1 { font-size: 24px; line-height: 32px; }
+  .profile-class, .stat-label { font-size: 14px; line-height: 20px; }
+  .profile-summary { flex: 1 1 100%; }
+  .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stat-card /deep/ .el-card__body { min-height: 92px; }
+  .stat-value { font-size: 24px; line-height: 32px; }
+  .section-title { font-size: 18px; line-height: 28px; }
+  .profile-tabs /deep/ .el-tabs__item { padding: 0 8px; font-size: 14px; }
 }
 </style>

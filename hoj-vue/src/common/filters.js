@@ -42,6 +42,7 @@ function parseProblemLevel(num){
 }
 
 export default {
+  authorName: name => (name || '').trim() || '—',
   submissionMemory: utils.submissionMemoryFormat,
   submissionTime: utils.submissionTimeFormat,
   localtime: time.utcToLocal,

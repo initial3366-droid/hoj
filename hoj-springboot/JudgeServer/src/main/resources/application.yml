@@ -1,5 +1,12 @@
 spring:
-  profiles: prod
+  config:
+    import: "classpath:bootstrap.yml,${HOJ_CONFIG_IMPORT:nacos:hoj-prod.yml?group=DEFAULT_GROUP}"
+  main:
+    allow-circular-references: true
+  task:
+    scheduling:
+      pool:
+        size: 4
   datasource:
     username: ${hoj.db.username}
     password: ${hoj.db.password}
@@ -52,3 +59,10 @@ management:
     web:
       exposure:
         include: info,health
+
+
+springdoc:
+  api-docs:
+    enabled: ${HOJ_API_DOCS:false}
+  swagger-ui:
+    enabled: ${HOJ_API_DOCS:false}

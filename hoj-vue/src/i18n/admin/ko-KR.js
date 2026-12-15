@@ -14,6 +14,7 @@ export const m = {
   Dashboard: '대시보드',
   General: '일반 설정',
   User_Admin: '사용자 관리',
+  User_Class_School: '반(학교)',
   Auth_Admin: '권한 관리',
   Announcement_Admin: '공지 관리',
   System_Config: '시스템 설정',

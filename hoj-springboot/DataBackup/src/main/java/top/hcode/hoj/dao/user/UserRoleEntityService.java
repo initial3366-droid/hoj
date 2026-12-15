@@ -1,30 +1,100 @@
 package top.hcode.hoj.dao.user;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import top.hcode.hoj.mapper.UserRoleMapper;
 import top.hcode.hoj.pojo.entity.user.Role;
 import top.hcode.hoj.pojo.entity.user.UserRole;
-import com.baomidou.mybatisplus.extension.service.IService;
 import top.hcode.hoj.pojo.vo.UserRolesVO;
+import top.hcode.hoj.shiro.ShiroConstant;
+import top.hcode.hoj.utils.RedisUtils;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * <p>
- *  服务类
+ * 服务实现类
  * </p>
  *
  * @author Himit_ZH
  * @since 2020-10-23
  */
-public interface UserRoleEntityService extends IService<UserRole> {
+@Service
+@Slf4j(topic = "hoj")
+public class UserRoleEntityService extends ServiceImpl<UserRoleMapper, UserRole> {
 
-    UserRolesVO getUserRoles(String uid, String username);
 
-    List<Role> getRolesByUid(String uid);
+    @Autowired
+    private RedisUtils redisUtils;
 
-    IPage<UserRolesVO> getUserList(int limit, int currentPage, String keyword, Boolean onlyAdmin);
+    public UserRolesVO getUserRoles(String uid, String username) {
+        return baseMapper.getUserRoles(uid, username);
+    }
 
-    void deleteCache(String uid, boolean isRemoveSession);
+    public List<Role> getRolesByUid(String uid) {
+        return baseMapper.getRolesByUid(uid);
+    }
 
-    String getAuthChangeContent(int oldType,int newType);
+    public IPage<UserRolesVO> getUserList(int limit, int currentPage, String keyword, Boolean onlyAdmin) {
+        //新建分页
+        Page<UserRolesVO> page = new Page<>(currentPage, limit);
+        if (onlyAdmin) {
+            return baseMapper.getAdminUserList(page, limit, currentPage, keyword);
+        } else {
+            return baseMapper.getUserList(page, limit, currentPage, keyword);
+        }
+    }
+
+    /**
+     * @param uid             当前需要操作的用户id
+     * @param isRemoveSession 如果为true则会强行删除该用户session，必须重新登陆，false的话 在访问受限接口时会重新授权
+     * @MethodName deleteCache
+     * @Description TODO
+     * @Return
+     * @Since 2021/6/12
+     */
+    public void deleteCache(String uid, boolean isRemoveSession) {
+        if (isRemoveSession) {
+            redisUtils.del(ShiroConstant.SHIRO_TOKEN_KEY + uid,
+                    ShiroConstant.SHIRO_TOKEN_REFRESH + uid,
+                    ShiroConstant.SHIRO_AUTHORIZATION_CACHE + uid);
+        }else{
+            redisUtils.del(ShiroConstant.SHIRO_AUTHORIZATION_CACHE + uid);
+        }
+
+    }
+
+
+
+
+
+    private final static List<String> ChineseRole = Arrays.asList("超级管理员", "普通管理员",
+            "普通用户(默认)", "普通用户(禁止提交)", "普通用户(禁止发讨论)", "普通用户(禁言)", "普通用户(禁止提交&禁止发讨论)",
+            "用户(禁止提交&禁言)", "题目管理员");
+
+    private final static List<String> EnglishRole = Arrays.asList("Super Administrator", "General Administrator",
+            "Normal User(Default)", "Normal User(No Submission)", "Normal User(No Discussion)", "Normal User(Forbidden Words)",
+            "Normal User(No Submission & No Discussion)",
+            "Normal User(No Submission & Forbidden Words)", "Problem Administrator");
+
+    public String getAuthChangeContent(int oldType, int newType) {
+        String msg = "您好，您的权限产生了变更，由【" +
+                ChineseRole.get(oldType - 1000) +
+                "】变更为【" +
+                ChineseRole.get(newType - 1000) +
+                "】。部分权限可能与之前有所不同，请您注意！" +
+                "\n\n" +
+                "Hello, your permission has been changed from 【" +
+                EnglishRole.get(oldType - 1000) +
+                "】 to 【" +
+                EnglishRole.get(newType - 1000) +
+                "】. Some permissions may be different from before. Please note!";
+        return msg;
+    }
+
 }

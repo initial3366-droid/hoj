@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.RankManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
-import top.hcode.hoj.service.oj.RankService;
 
 /**
  * @Author: Himit_ZH
@@ -21,7 +22,7 @@ import top.hcode.hoj.service.oj.RankService;
 public class RankController {
 
     @Autowired
-    private RankService rankService;
+    private RankManager rankManager;
 
     /**
      * @MethodName get-rank-list
@@ -35,6 +36,6 @@ public class RankController {
                                            @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                            @RequestParam(value = "searchUser", required = false) String searchUser,
                                            @RequestParam(value = "type", required = true) Integer type) {
-        return rankService.getRankList(limit, currentPage, searchUser, type);
+        return ApiCall.invoke(() -> CommonResult.successResponse(rankManager.getRankList(limit, currentPage, searchUser, type)));
     }
 }

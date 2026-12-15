@@ -111,12 +111,40 @@ run:
   command: /w/{exe_path}
 
 ---
+language: C++23
+src_path: main.cpp
+exe_path: main
+compile:
+  env: default
+  command: /usr/local/hoj-gcc14/bin/hoj-g++ -DONLINE_JUDGE -w -fmax-errors=1 -std=c++23 -static-libstdc++ -static-libgcc {src_path} -lm -o {exe_path}
+  maxCpuTime: 10s
+  maxRealTime: 20s
+  maxMemory: 512mb
+run:
+  env: default
+  command: /w/{exe_path}
+
+---
+language: C++23 With O2
+src_path: main.cpp
+exe_path: main
+compile:
+  env: default
+  command: /usr/local/hoj-gcc14/bin/hoj-g++ -DONLINE_JUDGE -O2 -w -fmax-errors=1 -std=c++23 -static-libstdc++ -static-libgcc {src_path} -lm -o {exe_path}
+  maxCpuTime: 10s
+  maxRealTime: 20s
+  maxMemory: 512mb
+run:
+  env: default
+  command: /w/{exe_path}
+
+---
 language: Java
 src_path: Main.java
 exe_path: Main.jar
 compile:
   env: default
-  command: /bin/bash -c "javac -encoding utf-8 {src_path} && jar -cvf {exe_path} *.class"
+  command: /bin/bash -c "javac -J-XX:TieredStopAtLevel=1 -J-XX:+UseSerialGC -encoding utf-8 {src_path} && jar -cf {exe_path} *.class"
   maxCpuTime: 10s
   maxRealTime: 20s
   maxMemory: 512mb
@@ -141,24 +169,24 @@ run:
 ---
 language: Python3
 src_path: main.py
-exe_path: __pycache__/main.cpython-37.pyc
+exe_path: __pycache__/main.cpython-{python_tag}.pyc
 compile:
   env: python3
-  command: /usr/bin/python3.7 -m py_compile /w/{src_path}
+  command: /usr/bin/python{python_version} -m py_compile /w/{src_path}
   maxCpuTime: 5s
   maxRealTime: 10s
   maxMemory: 256mb
 run:
   env: python3
-  command: /usr/bin/python3.7 /w/{exe_path}
+  command: /usr/bin/python{python_version} /w/{exe_path}
 
 ---
 language: PyPy2
 src_path: main.py
-exe_path: __pycache__/main.pypy-73.pyc
+exe_path: main.pyc
 compile:
   env: default
-  command: /usr/bin/pypy -m py_compile /w/{src_path}
+  command: /usr/bin/pypy -c "import py_compile; py_compile.compile('/w/{src_path}', '/w/{exe_path}', doraise=True)"
   maxCpuTime: 5s
   maxRealTime: 10s
   maxMemory: 256mb
@@ -169,10 +197,10 @@ run:
 ---
 language: PyPy3
 src_path: main.py
-exe_path: __pycache__/main.pypy39.pyc
+exe_path: main.pyc
 compile:
   env: python3
-  command: /usr/bin/pypy3 -m py_compile /w/{src_path}
+  command: /usr/bin/pypy3 -c "import py_compile; py_compile.compile('/w/{src_path}', '/w/{exe_path}', doraise=True)"
   maxCpuTime: 5s
   maxRealTime: 10s
   maxMemory: 256mb
@@ -187,7 +215,9 @@ src_path: main.go
 exe_path: main
 compile:
   env: golang_compile
-  command: /usr/bin/go build -o {exe_path} {src_path}
+  command: >-
+    /bin/sh -c "if [ -d /usr/local/hoj-go-cache ] && cp -R /usr/local/hoj-go-cache /w/.gocache;
+    then export GOCACHE=/w/.gocache; fi; exec /usr/bin/go build -p 2 -o {exe_path} {src_path}"
   maxCpuTime: 5s
   maxRealTime: 10s
   maxMemory: 512mb
@@ -247,7 +277,7 @@ src_path: Main.cs
 exe_path: main
 compile:
   env: default
-  command: /usr/bin/rustc -O -o {exe_path} {src_path}
+  command: /usr/bin/rustc -O -C link-arg=-Wl,--strip-debug -o {exe_path} {src_path}
   maxCpuTime: 5s
   maxRealTime: 10s
   maxMemory: 512mb

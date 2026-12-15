@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.submission.RankRevision;
 import cn.hutool.core.date.DateUnit;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.json.JSONObject;
@@ -21,7 +22,7 @@ import top.hcode.hoj.pojo.vo.OIContestRankVO;
 import top.hcode.hoj.utils.Constants;
 import top.hcode.hoj.utils.RedisUtils;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,6 +39,9 @@ public class ContestCalculateRankManager {
 
     @Resource
     private RedisUtils redisUtils;
+
+    @Autowired
+    private RankRevision ranks;
 
     @Resource
     private ContestRecordEntityService contestRecordEntityService;
@@ -112,12 +116,7 @@ public class ContestCalculateRankManager {
         Long minSealRankTime = null;
         Long maxSealRankTime = null;
         if (useCache) {
-            String key = null;
-            if (isContainsAfterContestJudge) {
-                key = Constants.Contest.CONTEST_RANK_CAL_RESULT_CACHE.getName() + "_" + contest.getId();
-            }else{
-                key = Constants.Contest.CONTEST_RANK_CAL_RESULT_CACHE.getName() + "_contains_after_" + contest.getId();
-            }
+            String key = ranks.key("acm",contest,isOpenSealRank,isContainsAfterContestJudge,externalCidList);
             orderResultList = (List<ACMContestRankVO>) redisUtils.get(key);
             if (orderResultList == null) {
                 if (isOpenSealRank) {
@@ -404,12 +403,7 @@ public class ContestCalculateRankManager {
 
         List<OIContestRankVO> orderResultList;
         if (useCache) {
-            String key = null;
-            if (isContainsAfterContestJudge){
-                key = Constants.Contest.CONTEST_RANK_CAL_RESULT_CACHE.getName() + "_contains_after_" + contest.getId();
-            }else{
-                key = Constants.Contest.CONTEST_RANK_CAL_RESULT_CACHE.getName() + "_" + contest.getId();
-            }
+            String key = ranks.key("oi",contest,isOpenSealRank,isContainsAfterContestJudge,externalCidList);
             orderResultList = (List<OIContestRankVO>) redisUtils.get(key);
             if (orderResultList == null) {
                 orderResultList = getOIOrderRank(contest, externalCidList, isOpenSealRank, isContainsAfterContestJudge);
@@ -540,6 +534,10 @@ public class ContestCalculateRankManager {
 
         for (ContestRecordVO contestRecord : oiContestRecord) {
 
+            // Older sealed-rank caches may still contain a pending submission.
+            if (contestRecord.getStatus() == null) {
+                continue;
+            }
             if (superAdminUidList.contains(contestRecord.getUid())) { // 超级管理员的提交不入排行榜
                 continue;
             }
@@ -557,22 +555,10 @@ public class ContestCalculateRankManager {
                 continue;
             }
 
-            if (contestRecord.getStatus().equals(Constants.Contest.RECORD_AC.getCode())) { // AC
-                HashMap<String, Integer> pidMapTime = uidMapTime.get(contestRecord.getUid());
-                if (pidMapTime != null) {
-                    Integer useTime = pidMapTime.get(contestRecord.getDisplayId());
-                    if (useTime != null) {
-                        if (useTime > contestRecord.getUseTime()) {  // 如果时间消耗比原来的少
-                            pidMapTime.put(contestRecord.getDisplayId(), contestRecord.getUseTime());
-                        }
-                    } else {
-                        pidMapTime.put(contestRecord.getDisplayId(), contestRecord.getUseTime());
-                    }
-                } else {
-                    HashMap<String, Integer> tmp = new HashMap<>();
-                    tmp.put(contestRecord.getDisplayId(), contestRecord.getUseTime());
-                    uidMapTime.put(contestRecord.getUid(), tmp);
-                }
+            if (contestRecord.getStatus().equals(Constants.Contest.RECORD_AC.getCode())
+                    && contestRecord.getUseTime() != null) {
+                uidMapTime.computeIfAbsent(contestRecord.getUid(), ignored -> new HashMap<>())
+                        .merge(contestRecord.getDisplayId(), contestRecord.getUseTime(), Math::min);
             }
 
             OIContestRankVO oiContestRankVo;
@@ -671,6 +657,7 @@ public class ContestCalculateRankManager {
         JSONObject jsonObject = JSONUtil.parseObj(starAccountStr);
         List<String> list = jsonObject.get("star_account", List.class);
         HashMap<String, Boolean> res = new HashMap<>();
+        if (CollectionUtils.isEmpty(list)) return res;
         for (String str : list) {
             if (!StringUtils.isEmpty(str)) {
                 res.put(str, true);
@@ -688,6 +675,7 @@ public class ContestCalculateRankManager {
 
         Queue<ContestAwardConfigVO> queue = new LinkedList<>();
 
+        if (CollectionUtils.isEmpty(list)) return queue;
         if (awardType == 1) {
             // 占比转换成具体人数
             for (JSONObject object : list) {

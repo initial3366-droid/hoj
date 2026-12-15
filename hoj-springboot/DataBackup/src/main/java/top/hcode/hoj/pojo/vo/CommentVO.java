@@ -28,6 +28,8 @@ public class CommentVO {
     @ApiModelProperty(value = "评论者用户名")
     private String fromName;
 
+    private String fromRealName;
+
     @ApiModelProperty(value = "评论组头像地址")
     private String fromAvatar;
 

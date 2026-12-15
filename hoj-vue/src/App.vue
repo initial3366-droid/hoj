@@ -2,84 +2,22 @@
   <div id="app">
     <el-backtop :right="10"></el-backtop>
     <div v-if="!isAdminView" class="full-height flex-column">
-      <NavBar></NavBar>
-      <div id="oj-content">
+      <NavBar @profile-insets="profileInsets = $event"></NavBar>
+      <div id="oj-content" :class="{ 'user-home-content': $route.name === 'UserHome' }"
+        :style="$route.name === 'UserHome' ? profileInsets : null">
         <transition name="el-zoom-in-bottom">
           <router-view></router-view>
         </transition>
       </div>
       <footer v-if="showFooter" class="fix-to-bottom">
         <div class="mundb-footer">
-          <el-row>
-            <el-col
-              :md="6"
-              :xs="24"
-            >
-              <h1>{{ websiteConfig.name }}</h1>
-              <span
-                style="line-height:25px"
-                v-html="websiteConfig.description"
-                v-katex
-                v-highlight
-              >
-              </span>
-            </el-col>
-            <el-col class="hr-none">
-              <el-divider></el-divider>
-            </el-col>
-            <el-col
-              :md="6"
-              :xs="24"
-            >
-              <h1>{{ $t('m.Service') }}</h1>
-              <p>
-                <a @click="goRoute('/status')">{{ $t('m.Judging_Queue') }}</a>
-              </p>
-              <p>
-                <a @click="goRoute('/developer')">{{ $t('m.System_Info') }}</a>
-              </p>
-            </el-col>
-            <el-col class="hr-none">
-              <el-divider></el-divider>
-            </el-col>
-            <el-col
-              :md="6"
-              :xs="24"
-            >
-              <h1>{{ $t('m.Development') }}</h1>
-              <p class="mb-1">
-                <a
-                  href="https://gitee.com/himitzh0730/hoj"
-                  target="_blank"
-                >{{
-                  $t('m.Open_Source')
-                }}</a>
-              </p>
-              <p class="mb-1"><a @click="goRoute('/#')">API</a></p>
-            </el-col>
-            <el-col class="hr-none">
-              <el-divider></el-divider>
-            </el-col>
-            <el-col
-              :md="6"
-              :xs="24"
-            >
-              <h1>{{ $t('m.Support') }}</h1>
-              <p>
-                <i
-                  class="fa fa-info-circle"
-                  aria-hidden="true"
-                ></i><a @click="goRoute('/introduction')"> {{ $t('m.NavBar_About') }}</a>
-              </p>
-              <p>
-                <i class="el-icon-document"></i>
-                <a
-                  href="https://docs.hdoi.cn"
-                  target="_blank"
-                > {{ $t('m.Help') }}</a>
-              </p>
-            </el-col>
-          </el-row>
+          <h1>{{ websiteConfig.name }}</h1>
+          <div
+            style="line-height:25px"
+            v-html="websiteConfig.description"
+            v-katex
+            v-highlight
+          ></div>
         </div>
         <div class="mundb-footer">
           <a
@@ -143,16 +81,12 @@ export default {
     return {
       isAdminView: false,
       showFooter: true,
+      profileInsets: {},
       languages:[],
     };
   },
   methods: {
     ...mapActions(["changeDomTitle", "getWebsiteConfig"]),
-    goRoute(path) {
-      this.$router.push({
-        path: path,
-      });
-    },
     changeWebLanguage(language) {
       this.$store.commit("changeWebLanguage", { language: language });
     },
@@ -564,6 +498,15 @@ a:hover {
     margin-bottom: 1.5rem;
   }
 }
+#oj-content.user-home-content {
+  min-width: 0;
+  padding: 0 12px;
+}
+@media (min-width: 992px) {
+  #oj-content.user-home-content {
+    padding-inline: var(--profile-inset, 24px);
+  }
+}
 .markdown-body img {
   max-width: 100%;
 }
@@ -753,11 +696,6 @@ footer h1 {
   font-weight: 400;
   font-size: 1rem;
   line-height: 1;
-}
-@media (min-width: 768px) {
-  .hr-none {
-    display: none !important;
-  }
 }
 .el-empty {
   max-width: 256px;

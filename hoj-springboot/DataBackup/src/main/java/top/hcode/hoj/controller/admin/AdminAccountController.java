@@ -1,5 +1,9 @@
 package top.hcode.hoj.controller.admin;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.PassportManager;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.authz.annotation.Logical;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -11,7 +15,6 @@ import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.LoginDTO;
 
 import top.hcode.hoj.pojo.vo.UserInfoVO;
-import top.hcode.hoj.service.admin.account.AdminAccountService;
 
 
 
@@ -25,18 +28,20 @@ import top.hcode.hoj.service.admin.account.AdminAccountService;
 public class AdminAccountController {
 
     @Autowired
-    private AdminAccountService adminAccountService;
+    private PassportManager passportManager;
 
     @PostMapping("/login")
-    public CommonResult<UserInfoVO> login(@Validated @RequestBody LoginDTO loginDto){
-       return adminAccountService.login(loginDto);
+    public CommonResult<UserInfoVO> login(@Validated @RequestBody LoginDTO loginDto,
+                                         HttpServletResponse response, HttpServletRequest request) {
+        return ApiCall.invoke(() -> CommonResult.successResponse(passportManager.login(loginDto, response, request, true)));
     }
 
     @GetMapping("/logout")
     @RequiresAuthentication
     @RequiresRoles(value = {"root","admin","problem_admin"},logical = Logical.OR)
     public CommonResult<Void> logout() {
-        return adminAccountService.logout();
+        passportManager.logout();
+        return CommonResult.successResponse("退出登录成功！");
     }
 
 }

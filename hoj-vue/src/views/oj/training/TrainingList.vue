@@ -161,7 +161,7 @@
         >
           <template v-slot="{ row }"
             ><el-link type="info" @click="goUserHome(row.author)">{{
-              row.author
+              row.authorRealName | authorName
             }}</el-link>
           </template>
         </vxe-table-column>

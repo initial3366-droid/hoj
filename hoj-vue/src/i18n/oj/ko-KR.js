@@ -152,6 +152,7 @@ export const m = {
   // /views/oj/user/UserHome.vue
   Recent_login_time: '최근 접속 시간:',
   Not_set_yet: '이 사람은 게으름뱅이로, 아무것도 작성하지 않았습니다…',
+  UserHome_Class: '반',
   UserHome_Solved: '해결',
   UserHome_Submissions: '총 제출 수',
   UserHome_Score: 'OI 점수',
@@ -204,6 +205,7 @@ export const m = {
   // /views/oj/Home.vue
   Welcome_to: '에 오신 것을 환영합니다 ',
   Recent_7_Days_AC_Rank: '최근 1주일 AC 랭킹',
+  Weekly_Rank_Solved: '해결 수',
   Other_OJ_Contest: '다른 OJ의 최근 대회',
   Latest_Problem: '최신 문제',
   Supported_Remote_Online_Judge: '지원되는 원격 온라인 저지',

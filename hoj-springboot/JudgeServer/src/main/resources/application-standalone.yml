@@ -1,0 +1,9 @@
+hoj:
+  judge:
+    token: ${HOJ_JUDGE_TOKEN}
+  db:
+    public-host: ${MYSQL_HOST}
+    public-port: ${MYSQL_PORT}
+    name: ${MYSQL_DATABASE_NAME:hoj}
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_ROOT_PASSWORD}

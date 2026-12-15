@@ -42,6 +42,8 @@ public class DiscussionVO {
     @ApiModelProperty(value = "发表者用户名")
     private String author;
 
+    private String authorRealName;
+
     @ApiModelProperty(value = "发表者头像地址")
     private String avatar;
 

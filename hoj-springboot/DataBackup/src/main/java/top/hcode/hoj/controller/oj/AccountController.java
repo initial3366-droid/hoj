@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.oj;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.AccountManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -8,7 +10,6 @@ import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.pojo.dto.*;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.vo.*;
-import top.hcode.hoj.service.oj.AccountService;
 
 /**
  * @Author: Himit_ZH
@@ -20,7 +21,7 @@ import top.hcode.hoj.service.oj.AccountService;
 public class AccountController {
 
     @Autowired
-    private AccountService accountService;
+    private AccountManager accountManager;
 
     /**
      * @MethodName checkUsernameOrEmail
@@ -31,7 +32,7 @@ public class AccountController {
     @RequestMapping(value = "/check-username-or-email", method = RequestMethod.POST)
     @AnonApi
     public CommonResult<CheckUsernameOrEmailVO> checkUsernameOrEmail(@RequestBody CheckUsernameOrEmailDTO checkUsernameOrEmailDto) {
-        return accountService.checkUsernameOrEmail(checkUsernameOrEmailDto);
+        return CommonResult.successResponse(accountManager.checkUsernameOrEmail(checkUsernameOrEmailDto));
     }
 
     /**
@@ -44,7 +45,7 @@ public class AccountController {
     @GetMapping("/get-user-home-info")
     public CommonResult<UserHomeVO> getUserHomeInfo(@RequestParam(value = "uid", required = false) String uid,
                                                     @RequestParam(value = "username", required = false) String username) {
-        return accountService.getUserHomeInfo(uid, username);
+        return ApiCall.invoke(() -> CommonResult.successResponse(accountManager.getUserHomeInfo(uid, username)));
     }
 
 
@@ -58,7 +59,7 @@ public class AccountController {
     @AnonApi
     public CommonResult<UserCalendarHeatmapVO> getUserCalendarHeatmap(@RequestParam(value = "uid", required = false) String uid,
                                                                       @RequestParam(value = "username", required = false) String username) {
-        return accountService.getUserCalendarHeatmap(uid, username);
+        return ApiCall.invoke(() -> CommonResult.successResponse(accountManager.getUserCalendarHeatmap(uid, username)));
     }
 
 
@@ -73,7 +74,7 @@ public class AccountController {
     @PostMapping("/change-password")
     @RequiresAuthentication
     public CommonResult<ChangeAccountVO> changePassword(@RequestBody ChangePasswordDTO changePasswordDto) {
-        return accountService.changePassword(changePasswordDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(accountManager.changePassword(changePasswordDto)));
     }
 
     /**
@@ -84,7 +85,7 @@ public class AccountController {
     @GetMapping("/get-change-email-code")
     @RequiresAuthentication
     public CommonResult<Void> getChangeEmailCode(@RequestParam("email") String email) {
-        return accountService.getChangeEmailCode(email);
+        return ApiCall.execute(() -> accountManager.getChangeEmailCode(email));
     }
 
     /**
@@ -97,19 +98,19 @@ public class AccountController {
     @PostMapping("/change-email")
     @RequiresAuthentication
     public CommonResult<ChangeAccountVO> changeEmail(@RequestBody ChangeEmailDTO changeEmailDto) {
-        return accountService.changeEmail(changeEmailDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(accountManager.changeEmail(changeEmailDto)));
     }
 
     @PostMapping("/change-userInfo")
     @RequiresAuthentication
     public CommonResult<UserInfoVO> changeUserInfo(@RequestBody UserInfoVO userInfoVo) {
-        return accountService.changeUserInfo(userInfoVo);
+        return ApiCall.invoke(() -> CommonResult.successResponse(accountManager.changeUserInfo(userInfoVo)));
     }
 
     @GetMapping("/get-user-auth-info")
     @RequiresAuthentication
     public CommonResult<UserAuthInfoVO> getUserAuthInfo() {
-        return accountService.getUserAuthInfo();
+        return CommonResult.successResponse(accountManager.getUserAuthInfo());
     }
 
 }

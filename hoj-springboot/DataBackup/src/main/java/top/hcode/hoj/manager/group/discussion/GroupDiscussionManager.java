@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.group.discussion;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -25,6 +26,9 @@ import top.hcode.hoj.utils.RedisUtils;
 import top.hcode.hoj.validator.CommonValidator;
 import top.hcode.hoj.validator.GroupValidator;
 
+import java.util.Map;
+import java.util.stream.Collectors;
+
 /**
  * @Author: LengYun
  * @Date: 2022/3/11 13:36
@@ -32,6 +36,9 @@ import top.hcode.hoj.validator.GroupValidator;
  */
 @Component
 public class GroupDiscussionManager {
+
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
 
     @Autowired
     private GroupEntityService groupEntityService;
@@ -93,7 +100,10 @@ public class GroupDiscussionManager {
                 .orderByDesc("like_num")
                 .orderByDesc("view_num");
 
-        return discussionEntityService.page(iPage, discussionQueryWrapper);
+        IPage<Discussion> page = discussionEntityService.page(iPage, discussionQueryWrapper);
+        Map<String, String> names = publicAuthorNames.byUids(page.getRecords().stream().map(Discussion::getUid).collect(Collectors.toSet()));
+        page.getRecords().forEach(discussion -> discussion.setAuthorRealName(names.get(discussion.getUid())));
+        return page;
     }
 
     public IPage<Discussion> getAdminDiscussionList(Integer limit, Integer currentPage, Long gid) throws StatusNotFoundException, StatusForbiddenException {
@@ -175,7 +185,7 @@ public class GroupDiscussionManager {
         if (!isRoot && !isProblemAdmin && !isAdmin) {
             QueryWrapper<UserAcproblem> queryWrapper = new QueryWrapper<>();
             queryWrapper.eq("uid", userRolesVo.getUid()).select("distinct pid");
-            int userAcProblemCount = userAcproblemEntityService.count(queryWrapper);
+            int userAcProblemCount = Math.toIntExact(userAcproblemEntityService.count(queryWrapper));
 
             if (userAcProblemCount < 10) {
                 throw new StatusForbiddenException("对不起，您暂时不能评论！请先去提交题目通过10道以上!");

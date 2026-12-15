@@ -25,44 +25,45 @@
         ORDER BY c.checked ASC,c.submit_time ASC
     </select>
 
+    <!-- A matching second or score alone can also select pending or frozen submissions. -->
+    <sql id="oiEligibleRecord">
+        cr.status IS NOT NULL
+        AND (cr.cid = #{cid}
+        <if test="externalCidList != null and externalCidList.size() > 0">
+            OR cr.cid IN
+            <foreach collection="externalCidList" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        )
+        <if test="contestCreatorUid != null">
+            AND cr.uid != #{contestCreatorUid}
+        </if>
+        <choose>
+            <when test="isOpenSealRank">
+                AND cr.`time` BETWEEN 0 AND #{sealTime}
+            </when>
+            <when test="isContainsAfterContestJudge">
+                AND cr.`time` >= 0
+            </when>
+            <otherwise>
+                AND cr.`time` BETWEEN 0 AND #{endTime}
+            </otherwise>
+        </choose>
+    </sql>
+
     <select id="getOIContestRecordByRecentSubmission" resultType="top.hcode.hoj.pojo.vo.ContestRecordVO">
         SELECT cr.id,cr.cid,cr.uid,cr.pid,cr.cpid,cr.display_id,cr.submit_id,u.username,cr.status,cr.submit_time,
         cr.time,cr.score,cr.use_time,cr.checked,cr.gmt_create,cr.gmt_modified,
         u.gender,u.realname as realname,u.avatar,u.school,u.nickname
         FROM
-        (SELECT uid,pid,cpid,MAX(time) AS time FROM contest_record
-        <where>
-            <if test="externalCidList == null or externalCidList.size() == 0">
-                cid=#{cid}
-            </if>
-            <if test="externalCidList != null and externalCidList.size() > 0">
-                (
-                    cr.cid = #{cid}
-                    OR cr.cid in
-                    <foreach collection="externalCidList" item="id" open="(" separator="," close=")">
-                        #{id}
-                    </foreach>
-                )
-            </if>
-            AND status IS NOT NULL
-            <if test="contestCreatorUid!=null">
-                AND uid!=#{contestCreatorUid}
-            </if>
-            <choose>
-                <when test="isOpenSealRank">
-                    AND `time` BETWEEN 0 AND #{sealTime}
-                </when>
-                <when test="isContainsAfterContestJudge">
-                    AND `time` >= 0
-                </when>
-                <otherwise>
-                    AND `time` BETWEEN 0 AND #{endTime}
-                </otherwise>
-            </choose>
-        </where>
+        (SELECT uid,pid,cpid,MAX(time) AS time FROM contest_record cr
+        WHERE <include refid="oiEligibleRecord"/>
         GROUP BY uid,pid,cpid) t,
         contest_record cr,user_info u WHERE t.uid = cr.uid AND t.pid =cr.pid
         AND t.cpid = cr.cpid AND u.uuid = cr.uid AND t.time = cr.time
+        AND <include refid="oiEligibleRecord"/>
+        ORDER BY cr.submit_id ASC
     </select>
 
     <select id="getOIContestRecordByHighestSubmission" resultType="top.hcode.hoj.pojo.vo.ContestRecordVO">
@@ -70,39 +71,12 @@
         cr.time,cr.score,cr.use_time,cr.checked,cr.gmt_create,cr.gmt_modified,
         u.gender,u.realname as realname,u.avatar,u.school,u.nickname
         FROM
-        (SELECT uid,pid,cpid,MAX(score) AS score FROM contest_record
-        <where>
-            <if test="externalCidList == null or externalCidList.size() == 0">
-                cid=#{cid}
-            </if>
-            <if test="externalCidList != null and externalCidList.size() > 0">
-                (
-                    cr.cid = #{cid}
-                    OR cr.cid in
-                    <foreach collection="externalCidList" item="id" open="(" separator="," close=")">
-                        #{id}
-                    </foreach>
-                )
-            </if>
-            AND status IS NOT NULL
-            <if test="contestCreatorUid!=null">
-                AND uid!=#{contestCreatorUid}
-            </if>
-            <choose>
-                <when test="isOpenSealRank">
-                    AND `time` BETWEEN 0 AND #{sealTime}
-                </when>
-                <when test="isContainsAfterContestJudge">
-                    AND `time` >= 0
-                </when>
-                <otherwise>
-                    AND `time` BETWEEN 0 AND #{endTime}
-                </otherwise>
-            </choose>
-        </where>
+        (SELECT uid,pid,cpid,MAX(score) AS score FROM contest_record cr
+        WHERE <include refid="oiEligibleRecord"/>
         GROUP BY uid,pid,cpid) t,
         contest_record cr,user_info u WHERE t.uid = cr.uid AND t.pid =cr.pid
         AND t.cpid = cr.cpid AND u.uuid = cr.uid AND t.score = cr.score
+        AND <include refid="oiEligibleRecord"/>
     </select>
 
 

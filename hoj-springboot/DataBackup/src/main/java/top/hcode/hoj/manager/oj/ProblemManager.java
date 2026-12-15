@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DateUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -29,6 +30,8 @@ import top.hcode.hoj.validator.AccessValidator;
 import top.hcode.hoj.validator.ContestValidator;
 import top.hcode.hoj.validator.GroupValidator;
 
+import top.hcode.hoj.utils.LanguageOrder;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -39,6 +42,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class ProblemManager {
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
+
     @Autowired
     private ProblemEntityService problemEntityService;
 
@@ -294,9 +300,7 @@ public class ProblemManager {
                 .stream().map(ProblemLanguage::getLid).collect(Collectors.toList());
         if (CollectionUtil.isNotEmpty(lidList)) {
             Collection<Language> languages = languageEntityService.listByIds(lidList);
-            languages = languages.stream().sorted(Comparator.comparing(Language::getSeq, Comparator.reverseOrder())
-                            .thenComparing(Language::getId))
-                    .collect(Collectors.toList());
+            languages = LanguageOrder.forDisplay(languages);
             languages.forEach(language -> {
                 languagesStr.add(language.getName());
                 tmpMap.put(language.getId(), language.getName());
@@ -321,7 +325,8 @@ public class ProblemManager {
                 .setSpjLanguage(null);
 
         // 将数据统一写入到一个Vo返回数据实体类中
-        return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode);
+        return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode,
+                publicAuthorNames.byUsername(problem.getAuthor()));
     }
 
     public LastAcceptedCodeVO getUserLastAcceptedCode(Long pid, Long cid) {

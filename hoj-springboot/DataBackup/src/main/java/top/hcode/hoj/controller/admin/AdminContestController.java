@@ -1,6 +1,10 @@
 package top.hcode.hoj.controller.admin;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.admin.contest.AdminContestAnnouncementManager;
+import top.hcode.hoj.manager.admin.contest.AdminContestManager;
+import top.hcode.hoj.manager.admin.contest.AdminContestProblemManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 
 import org.apache.shiro.authz.annotation.Logical;
@@ -9,6 +13,7 @@ import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.AnnouncementDTO;
 import top.hcode.hoj.pojo.dto.ContestProblemDTO;
@@ -19,12 +24,11 @@ import top.hcode.hoj.pojo.entity.contest.ContestProblem;
 import top.hcode.hoj.pojo.entity.problem.Problem;
 import top.hcode.hoj.pojo.vo.AdminContestVO;
 import top.hcode.hoj.pojo.vo.AnnouncementVO;
+import top.hcode.hoj.pojo.vo.ContestRosterMemberVO;
 
-import top.hcode.hoj.service.admin.contest.AdminContestAnnouncementService;
-import top.hcode.hoj.service.admin.contest.AdminContestProblemService;
-import top.hcode.hoj.service.admin.contest.AdminContestService;
+import top.hcode.hoj.service.admin.contest.ContestRosterService;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 
 
@@ -39,13 +43,44 @@ public class AdminContestController {
 
 
     @Autowired
-    private AdminContestService adminContestService;
+    private AdminContestManager adminContestManager;
 
     @Autowired
-    private AdminContestProblemService adminContestProblemService;
+    private AdminContestProblemManager adminContestProblemManager;
 
     @Autowired
-    private AdminContestAnnouncementService adminContestAnnouncementService;
+    private AdminContestAnnouncementManager adminContestAnnouncementManager;
+
+    @Autowired
+    private ContestRosterService contestRosterService;
+
+    @PostMapping("/import-roster")
+    @RequiresAuthentication
+    @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
+    public CommonResult<ContestRosterService.ImportResult> importRoster(
+            @RequestParam("cid") Long cid,
+            @RequestParam(value = "studentNumbers", required = false) String studentNumbers,
+            @RequestParam(value = "file", required = false) MultipartFile file) {
+        return contestRosterService.importRoster(cid, studentNumbers, file);
+    }
+
+    @GetMapping("/roster")
+    @RequiresAuthentication
+    @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
+    public CommonResult<IPage<ContestRosterMemberVO>> listRoster(
+            @RequestParam("cid") Long cid,
+            @RequestParam(defaultValue = "1") int currentPage,
+            @RequestParam(defaultValue = "10") int limit) {
+        return contestRosterService.listRoster(cid, currentPage, limit);
+    }
+
+    @DeleteMapping("/roster/{registrationId}")
+    @RequiresAuthentication
+    @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
+    public CommonResult<Void> removeRegistration(@RequestParam("cid") Long cid,
+                                                  @PathVariable Long registrationId) {
+        return contestRosterService.removeRegistration(cid, registrationId);
+    }
 
     @GetMapping("/get-contest-list")
     @RequiresAuthentication
@@ -53,39 +88,35 @@ public class AdminContestController {
     public CommonResult<IPage<Contest>> getContestList(@RequestParam(value = "limit", required = false) Integer limit,
                                                        @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                        @RequestParam(value = "keyword", required = false) String keyword) {
-
-        return adminContestService.getContestList(limit, currentPage, keyword);
+        return CommonResult.successResponse(adminContestManager.getContestList(limit, currentPage, keyword));
     }
 
     @GetMapping("")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<AdminContestVO> getContest(@RequestParam("cid") Long cid) {
-
-        return adminContestService.getContest(cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(adminContestManager.getContest(cid)));
     }
 
     @DeleteMapping("")
     @RequiresAuthentication
     @RequiresRoles(value = "root") // 只有超级管理员能删除比赛
     public CommonResult<Void> deleteContest(@RequestParam("cid") Long cid) {
-
-        return adminContestService.deleteContest(cid);
+        return ApiCall.execute(() -> adminContestManager.deleteContest(cid));
     }
 
     @PostMapping("")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> addContest(@RequestBody AdminContestVO adminContestVo) {
-
-        return adminContestService.addContest(adminContestVo);
+        return ApiCall.execute(() -> adminContestManager.addContest(adminContestVo));
     }
 
     @GetMapping("/clone")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> cloneContest(@RequestParam("cid") Long cid) {
-        return adminContestService.cloneContest(cid);
+        return ApiCall.execute(() -> adminContestManager.cloneContest(cid));
     }
 
     @PutMapping("")
@@ -93,8 +124,7 @@ public class AdminContestController {
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     @Transactional(rollbackFor = Exception.class)
     public CommonResult<Void> updateContest(@RequestBody AdminContestVO adminContestVo) {
-
-        return adminContestService.updateContest(adminContestVo);
+        return ApiCall.execute(() -> adminContestManager.updateContest(adminContestVo));
     }
 
     @PutMapping("/change-contest-visible")
@@ -103,8 +133,7 @@ public class AdminContestController {
     public CommonResult<Void> changeContestVisible(@RequestParam(value = "cid", required = true) Long cid,
                                                    @RequestParam(value = "uid", required = true) String uid,
                                                    @RequestParam(value = "visible", required = true) Boolean visible) {
-
-        return adminContestService.changeContestVisible(cid, uid, visible);
+        return ApiCall.execute(() -> adminContestManager.changeContestVisible(cid, uid, visible));
     }
 
     /**
@@ -121,15 +150,14 @@ public class AdminContestController {
                                                                 @RequestParam(value = "cid", required = true) Long cid,
                                                                 @RequestParam(value = "problemType", required = false) Integer problemType,
                                                                 @RequestParam(value = "oj", required = false) String oj) {
-
-        return adminContestProblemService.getProblemList(limit, currentPage, keyword, cid, problemType, oj);
+        return CommonResult.successResponse(adminContestProblemManager.getProblemList(limit, currentPage, keyword, cid, problemType, oj));
     }
 
     @GetMapping("/problem")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Problem> getProblem(@RequestParam("pid") Long pid, HttpServletRequest request) {
-        return adminContestProblemService.getProblem(pid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(adminContestProblemManager.getProblem(pid)));
     }
 
     @DeleteMapping("/problem")
@@ -138,7 +166,8 @@ public class AdminContestController {
     @Transactional(rollbackFor = Exception.class)
     public CommonResult<Void> deleteProblem(@RequestParam("pid") Long pid,
                                             @RequestParam(value = "cid", required = false) Long cid) {
-        return adminContestProblemService.deleteProblem(pid, cid);
+        adminContestProblemManager.deleteProblem(pid, cid);
+        return CommonResult.successResponse();
     }
 
     @PostMapping("/problem")
@@ -146,8 +175,7 @@ public class AdminContestController {
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     @Transactional(rollbackFor = Exception.class)
     public CommonResult<Map<Object, Object>> addProblem(@RequestBody ProblemDTO problemDto) {
-
-        return adminContestProblemService.addProblem(problemDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(adminContestProblemManager.addProblem(problemDto)));
     }
 
     @PutMapping("/problem")
@@ -155,8 +183,7 @@ public class AdminContestController {
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     @Transactional(rollbackFor = Exception.class)
     public CommonResult<Void> updateProblem(@RequestBody ProblemDTO problemDto) {
-
-        return adminContestProblemService.updateProblem(problemDto);
+        return ApiCall.execute(() -> adminContestProblemManager.updateProblem(problemDto));
     }
 
     @GetMapping("/contest-problem")
@@ -164,24 +191,21 @@ public class AdminContestController {
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<ContestProblem> getContestProblem(@RequestParam(value = "cid", required = true) Long cid,
                                                           @RequestParam(value = "pid", required = true) Long pid) {
-
-        return adminContestProblemService.getContestProblem(cid, pid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(adminContestProblemManager.getContestProblem(cid, pid)));
     }
 
     @PutMapping("/contest-problem")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<ContestProblem> setContestProblem(@RequestBody ContestProblem contestProblem) {
-
-        return adminContestProblemService.setContestProblem(contestProblem);
+        return ApiCall.invoke(() -> CommonResult.successResponse(adminContestProblemManager.setContestProblem(contestProblem)));
     }
 
     @PostMapping("/add-problem-from-public")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> addProblemFromPublic(@RequestBody ContestProblemDTO contestProblemDto) {
-
-        return adminContestProblemService.addProblemFromPublic(contestProblemDto);
+        return ApiCall.execute(() -> adminContestProblemManager.addProblemFromPublic(contestProblemDto));
     }
 
     @GetMapping("/import-remote-oj-problem")
@@ -192,8 +216,7 @@ public class AdminContestController {
                                                            @RequestParam("problemId") String problemId,
                                                            @RequestParam("cid") Long cid,
                                                            @RequestParam("displayId") String displayId) {
-
-        return adminContestProblemService.importContestRemoteOJProblem(name, problemId, cid, displayId);
+        return ApiCall.execute(() -> adminContestProblemManager.importContestRemoteOJProblem(name, problemId, cid, displayId));
     }
 
     /**
@@ -206,31 +229,27 @@ public class AdminContestController {
     public CommonResult<IPage<AnnouncementVO>> getAnnouncementList(@RequestParam(value = "limit", required = false) Integer limit,
                                                                    @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                                    @RequestParam(value = "cid", required = true) Long cid) {
-
-        return adminContestAnnouncementService.getAnnouncementList(limit, currentPage, cid);
+        return CommonResult.successResponse(adminContestAnnouncementManager.getAnnouncementList(limit, currentPage, cid));
     }
 
     @DeleteMapping("/announcement")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> deleteAnnouncement(@RequestParam("aid") Long aid) {
-
-        return adminContestAnnouncementService.deleteAnnouncement(aid);
+        return ApiCall.execute(() -> adminContestAnnouncementManager.deleteAnnouncement(aid));
     }
 
     @PostMapping("/announcement")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> addAnnouncement(@RequestBody AnnouncementDTO announcementDto) {
-
-        return adminContestAnnouncementService.addAnnouncement(announcementDto);
+        return ApiCall.execute(() -> adminContestAnnouncementManager.addAnnouncement(announcementDto));
     }
 
     @PutMapping("/announcement")
     @RequiresAuthentication
     @RequiresRoles(value = {"root", "admin", "problem_admin"}, logical = Logical.OR)
     public CommonResult<Void> updateAnnouncement(@RequestBody AnnouncementDTO announcementDto) {
-
-        return adminContestAnnouncementService.updateAnnouncement(announcementDto);
+        return ApiCall.execute(() -> adminContestAnnouncementManager.updateAnnouncement(announcementDto));
     }
 }

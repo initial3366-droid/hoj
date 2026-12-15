@@ -23,6 +23,8 @@ public class UserHomeVO {
     @ApiModelProperty(value = "用户名")
     private String username;
 
+    private String realname;
+
     @ApiModelProperty(value = "学校")
     private String school;
 

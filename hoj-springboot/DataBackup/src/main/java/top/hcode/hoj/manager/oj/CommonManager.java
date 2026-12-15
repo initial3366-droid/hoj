@@ -15,6 +15,8 @@ import top.hcode.hoj.pojo.vo.CaptchaVO;
 import top.hcode.hoj.pojo.vo.ProblemTagVO;
 import top.hcode.hoj.utils.RedisUtils;
 
+import top.hcode.hoj.utils.LanguageOrder;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -179,9 +181,7 @@ public class CommonManager {
         // 获取对应OJ支持的语言列表
         queryWrapper.eq(all != null && !all, "oj", oj);
         List<Language> languageList = languageEntityService.list(queryWrapper);
-        return languageList.stream().sorted(Comparator.comparing(Language::getSeq, Comparator.reverseOrder())
-                        .thenComparing(Language::getId))
-                .collect(Collectors.toList());
+        return LanguageOrder.forDisplay(languageList);
     }
 
     public Collection<Language> getProblemLanguages(Long pid) {
@@ -193,9 +193,7 @@ public class CommonManager {
             return Collections.emptyList();
         }
         Collection<Language> languages = languageEntityService.listByIds(idList);
-        return languages.stream().sorted(Comparator.comparing(Language::getSeq, Comparator.reverseOrder())
-                        .thenComparing(Language::getId))
-                .collect(Collectors.toList());
+        return LanguageOrder.forDisplay(languages);
     }
 
     public List<CodeTemplate> getProblemCodeTemplate(Long pid) {

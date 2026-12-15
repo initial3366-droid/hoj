@@ -178,18 +178,32 @@ public class ProblemTestCaseUtils {
     }
 
 
-    // 获取指定题目的info数据
-    public JSONObject loadTestCaseInfo(Long problemId, String testCasesDir, String version, String judgeMode, String judgeCaseMode) throws SystemError {
-        if (FileUtil.exist(testCasesDir + File.separator + "info")) {
-            FileReader fileReader = new FileReader(testCasesDir + File.separator + "info", CharsetUtil.UTF_8);
-            String infoStr = fileReader.readString();
-            JSONObject testcaseInfo = JSONUtil.parseObj(infoStr);
-            // 测试样例被改动需要重新生成
-            if (!testcaseInfo.getStr("version", null).equals(version)) {
-                return tryInitTestCaseInfo(testCasesDir, problemId, version, judgeMode, judgeCaseMode);
+    // One bounded, read-only metadata snapshot per stripe. Compare the entire info document
+    // so an rsync replacement with the same timestamp and size is noticed immediately.
+    private static final class Snapshot {
+        String text;
+        JSONObject parsed;
+    }
+    private final Snapshot[] snapshots = java.util.stream.Stream.generate(Snapshot::new)
+            .limit(32).toArray(Snapshot[]::new);
+
+    public JSONObject loadTestCaseInfo(Long problemId, String testCasesDir, String version,
+                                       String judgeMode, String judgeCaseMode) throws SystemError {
+        Snapshot snapshot = snapshots[Math.floorMod(problemId.hashCode(), snapshots.length)];
+        synchronized (snapshot) {
+            String info = testCasesDir + File.separator + "info";
+            if (FileUtil.exist(info)) {
+                String text = new FileReader(info, CharsetUtil.UTF_8).readString();
+                JSONObject metadata = text.equals(snapshot.text) ? snapshot.parsed : JSONUtil.parseObj(text);
+                if (java.util.Objects.equals(metadata.getStr("version"), version)) {
+                    if (text.length() <= 64 * 1024) {
+                        snapshot.text = text;
+                        snapshot.parsed = metadata;
+                    }
+                    return metadata;
+                }
             }
-            return testcaseInfo;
-        } else {
+            // Only one thread initializes an absent or outdated problem directory.
             return tryInitTestCaseInfo(testCasesDir, problemId, version, judgeMode, judgeCaseMode);
         }
     }

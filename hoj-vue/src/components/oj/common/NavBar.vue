@@ -25,7 +25,7 @@
           </div>
           <template v-if="mode == 'defalut'">
             <el-menu-item index="/home"
-              ><i class="el-icon-s-home"></i>{{ $t('m.NavBar_Home') }}</el-menu-item
+              ><i class="el-icon-s-home"></i><span data-profile-nav-start>{{ $t('m.NavBar_Home') }}</span></el-menu-item
             >
             <el-menu-item index="/problem"
               ><i class="el-icon-s-grid"></i
@@ -135,7 +135,7 @@
                 size="medium" 
                 round
                 @click="handleBtnClick('Login')"
-                >{{ $t('m.NavBar_Login') }}
+                ><span data-profile-nav-end>{{ $t('m.NavBar_Login') }}</span>
               </el-button>
               <el-button
                 v-if="websiteConfig.register"
@@ -143,7 +143,7 @@
                 round
                 @click="handleBtnClick('Register')"
                 style="margin-left: 5px"
-                >{{ $t('m.NavBar_Register') }}
+                ><span data-profile-nav-end>{{ $t('m.NavBar_Register') }}</span>
               </el-button>
             </div>
           </template>
@@ -155,7 +155,7 @@
               trigger="hover"
             >
               <span class="el-dropdown-link">
-                {{ userInfo.username }}<i class="el-icon-caret-bottom"></i>
+                <span data-profile-nav-end>{{ userInfo.username }}</span><i class="el-icon-caret-bottom"></i>
               </span>
 
               <el-dropdown-menu slot="dropdown">
@@ -243,8 +243,7 @@
           </template>
         </el-menu>
       </div>
-      <div id="header-hidden" v-show="isScrolled">
-      </div>
+      <div id="header-hidden" aria-hidden="true"></div>
     </template>
     <template v-else>
       <div style="top:0px;left:0px;">
@@ -627,6 +626,7 @@ import MsgSvg from '@/components/oj/msg/msgSvg';
 import { mapGetters, mapActions } from 'vuex';
 import Avatar from 'vue-avatar';
 import api from '@/common/api';
+import { SITE_LOGO_URL } from '@/common/logo';
 export default {
   components: {
     Login,
@@ -639,12 +639,12 @@ export default {
     this.page_width();
     window.onresize = () => {
       this.page_width();
-      this.setHiddenHeaderHeight();
+      this.$nextTick(this.updateHeaderLayout);
     };
   },
   mounted() {
     this.switchMode();
-    this.setHiddenHeaderHeight();
+    this.updateHeaderLayout();
     if (this.isAuthenticated) {
       this.getUnreadMsgCount();
       this.msgTimer = setInterval(() => {
@@ -652,19 +652,23 @@ export default {
       }, 120 * 1000);
     }
   },
+  updated() {
+    this.updateHeaderLayout();
+  },
   beforeDestroy() {
     clearInterval(this.msgTimer);
   },
   data() {
     return {
       mode:'defalut',
+      profileInset: null,
       centerDialogVisible: false,
       mobileNar: false,
       opendrawer: false,
       openusermenu: false,
       openmsgmenu: false,
       openSideMenu: '',
-      imgUrl: require('@/assets/logo.png'),
+      imgUrl: SITE_LOGO_URL,
       avatarStyle:
         'display: inline-flex;width: 30px;height: 30px;border-radius: 50%;align-items: center;justify-content: center;text-align: center;user-select: none;',
     };
@@ -741,13 +745,27 @@ export default {
     changeWebLanguage() {
       this.$store.commit('changeWebLanguage', { language: this.webLanguage == 'zh-CN' ? 'en-US' : 'zh-CN' });
     },
-    setHiddenHeaderHeight(){
-      if(!this.mobileNar){
-        try {
-          let headerHeight = document.getElementById('header').offsetHeight;
-          document.getElementById('header-hidden').setAttribute('style','height:'+ headerHeight + 'px')
-        } catch (e) {}
-      }
+    updateHeaderLayout() {
+      if (this.mobileNar) return;
+      const header = this.$el.querySelector('#header');
+      const spacer = this.$el.querySelector('#header-hidden');
+      if (!header || !spacer) return;
+      spacer.style.height = header.offsetHeight + 'px';
+      if (this.$route.name !== 'UserHome') return;
+
+      const start = header.querySelector('[data-profile-nav-start]');
+      const ends = header.querySelectorAll('[data-profile-nav-end]');
+      if (!start || !ends.length) return;
+      const viewportWidth = document.documentElement.clientWidth;
+      const minInset = 12;
+      const left = Math.max(minInset, start.getBoundingClientRect().left);
+      const right = Math.max(minInset, viewportWidth - ends[ends.length - 1].getBoundingClientRect().right);
+      const extraWidth = Math.min((viewportWidth - left - right) * 0.1, left + right - 2 * minInset);
+      const leftExpansion = Math.min(left - minInset, Math.max(extraWidth / 2, extraWidth - (right - minInset)));
+      const inset = left - leftExpansion;
+      if (this.profileInset === inset) return;
+      this.profileInset = inset;
+      this.$emit('profile-insets', { '--profile-inset': inset + 'px' });
     },
     switchMode(){
       if(this.$route.meta.fullScreenSource){

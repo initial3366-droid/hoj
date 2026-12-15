@@ -1119,3 +1119,15 @@ IF NOT EXISTS (
 	
 END
 IF ; END$$
+DELIMITER ;
+
+-- Team awards displayed on the home page.
+CREATE TABLE IF NOT EXISTS `team_award` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `competition_name` varchar(200) NOT NULL,
+  `award_name` varchar(100) NOT NULL,
+  `award_date` date NOT NULL,
+  `members` json NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_team_award_timeline` (`award_date`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

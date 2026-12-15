@@ -388,6 +388,7 @@
           min-width="74"
           v-for="problem in contestProblems"
           :key="problem.displayId"
+          :field="problem.displayId"
         >
           <template v-slot:header>
             <span
@@ -538,7 +539,7 @@ export default {
         query: { username: username, uid: uid },
       });
     },
-    cellClassName({ row, rowIndex, column, columnIndex }) {
+    cellClassName({ row, rowIndex, column }) {
       if (column.property === "username" && row.userCellClassName) {
         return row.userCellClassName;
       }
@@ -548,9 +549,7 @@ export default {
         column.property !== "totalTime" &&
         column.property !== "username"
       ) {
-        return row.cellClassName[
-          [this.contestProblems[columnIndex - 4].displayId]
-        ];
+        return row.cellClassName[column.property];
       } else {
         if (row.isConcerned && column.property !== "username") {
           return "bg-concerned";
@@ -559,7 +558,7 @@ export default {
     },
     applyToTable(dataRank) {
       dataRank.forEach((rank, i) => {
-        let info = rank.submissionInfo;
+        let info = rank.submissionInfo || {};
         let cellClass = {};
         if (this.concernedList.indexOf(rank.uid) != -1) {
           rank.isConcerned = true;

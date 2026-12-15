@@ -126,7 +126,7 @@
                         ><el-link
                           type="info"
                           @click="goUserHome(training.author)"
-                          >{{ training.author }}</el-link
+                          >{{ training.authorRealName | authorName }}</el-link
                         ></span
                       >
                     </span>

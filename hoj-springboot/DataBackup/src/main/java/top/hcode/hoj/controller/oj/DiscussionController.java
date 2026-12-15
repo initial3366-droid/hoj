@@ -1,5 +1,7 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.DiscussionManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
@@ -14,7 +16,6 @@ import top.hcode.hoj.pojo.entity.problem.Category;
 import top.hcode.hoj.pojo.entity.discussion.Discussion;
 import top.hcode.hoj.pojo.entity.discussion.DiscussionReport;
 import top.hcode.hoj.pojo.vo.DiscussionVO;
-import top.hcode.hoj.service.oj.DiscussionService;
 
 import java.util.List;
 
@@ -28,7 +29,7 @@ import java.util.List;
 public class DiscussionController {
 
     @Autowired
-    private DiscussionService discussionService;
+    private DiscussionManager discussionManager;
 
 
     @GetMapping("/get-discussion-list")
@@ -41,15 +42,13 @@ public class DiscussionController {
                                                              @RequestParam(value = "onlyMine", required = false, defaultValue = "false") Boolean onlyMine,
                                                              @RequestParam(value = "keyword", required = false) String keyword,
                                                              @RequestParam(value = "admin", defaultValue = "false") Boolean admin) {
-
-        return discussionService.getDiscussionList(limit, currentPage, categoryId, pid, onlyMine, keyword, admin);
-
+        return CommonResult.successResponse(discussionManager.getDiscussionList(limit, currentPage, categoryId, pid, onlyMine, keyword, admin));
     }
 
     @GetMapping("/get-discussion-detail")
     @AnonApi
     public CommonResult<DiscussionVO> getDiscussion(@RequestParam(value = "did", required = true) Integer did) {
-        return discussionService.getDiscussion(did);
+        return ApiCall.invoke(() -> CommonResult.successResponse(discussionManager.getDiscussion(did)));
     }
 
     @PostMapping("/discussion")
@@ -57,7 +56,7 @@ public class DiscussionController {
     @RequiresAuthentication
     @HOJAccess({HOJAccessEnum.PUBLIC_DISCUSSION})
     public CommonResult<Void> addDiscussion(@RequestBody Discussion discussion) {
-        return discussionService.addDiscussion(discussion);
+        return ApiCall.execute(() -> discussionManager.addDiscussion(discussion));
     }
 
     @PutMapping("/discussion")
@@ -65,7 +64,7 @@ public class DiscussionController {
     @RequiresAuthentication
     @HOJAccess({HOJAccessEnum.PUBLIC_DISCUSSION})
     public CommonResult<Void> updateDiscussion(@RequestBody Discussion discussion) {
-        return discussionService.updateDiscussion(discussion);
+        return ApiCall.execute(() -> discussionManager.updateDiscussion(discussion));
     }
 
     @DeleteMapping("/discussion")
@@ -73,34 +72,34 @@ public class DiscussionController {
     @RequiresAuthentication
     @HOJAccess({HOJAccessEnum.PUBLIC_DISCUSSION})
     public CommonResult<Void> removeDiscussion(@RequestParam("did") Integer did) {
-        return discussionService.removeDiscussion(did);
+        return ApiCall.execute(() -> discussionManager.removeDiscussion(did));
     }
 
     @GetMapping("/discussion-like")
     @RequiresAuthentication
     public CommonResult<Void> addDiscussionLike(@RequestParam("did") Integer did,
                                                 @RequestParam("toLike") Boolean toLike) {
-        return discussionService.addDiscussionLike(did, toLike);
+        return ApiCall.execute(() -> discussionManager.addDiscussionLike(did, toLike));
     }
 
     @GetMapping("/discussion-category")
     @AnonApi
     public CommonResult<List<Category>> getDiscussionCategory() {
-        return discussionService.getDiscussionCategory();
+        return CommonResult.successResponse(discussionManager.getDiscussionCategory());
     }
 
     @PostMapping("/discussion-category")
     @RequiresAuthentication
     @RequiresRoles("root")
     public CommonResult<List<Category>> upsertDiscussionCategory(@RequestBody List<Category> categoryList) {
-        return discussionService.upsertDiscussionCategory(categoryList);
+        return ApiCall.invoke(() -> CommonResult.successResponse(discussionManager.upsertDiscussionCategory(categoryList)));
     }
 
 
     @PostMapping("/discussion-report")
     @RequiresAuthentication
     public CommonResult<Void> addDiscussionReport(@RequestBody DiscussionReport discussionReport) {
-        return discussionService.addDiscussionReport(discussionReport);
+        return ApiCall.execute(() -> discussionManager.addDiscussionReport(discussionReport));
     }
 
 }

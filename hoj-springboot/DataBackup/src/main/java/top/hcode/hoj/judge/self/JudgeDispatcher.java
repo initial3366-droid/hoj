@@ -1,5 +1,8 @@
 package top.hcode.hoj.judge.self;
 
+import top.hcode.hoj.submission.AfterCommit;
+import top.hcode.hoj.submission.JudgeTasks;
+import top.hcode.hoj.JudgeTrace;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
@@ -37,11 +40,27 @@ public class JudgeDispatcher {
     @Value("${hoj.judge.token:no_judge_token}")
     private String judgeToken;
 
+    @Autowired
+    private JudgeTasks tasks;
+
     public void sendTask(Long judgeId, Long pid, Boolean isContest) {
+        if (tasks.accepts(isContest)) {
+            tasks.enqueue(judgeId);
+        } else {
+            tasks.revoke(judgeId);
+            AfterCommit.run(() -> publish(judgeId,pid,isContest));
+        }
+    }
+
+    private void publish(Long judgeId, Long pid, Boolean isContest) {
         JSONObject task = new JSONObject();
         task.set("judgeId", judgeId);
         task.set("token", judgeToken);
         task.set("isContest", isContest);
+        String trace = JudgeTrace.id(null);
+        task.set("traceId", trace);
+        task.set("queuedAt", System.currentTimeMillis());
+        long start = System.nanoTime();
         try {
             boolean isOk;
             if (isContest) {
@@ -49,6 +68,7 @@ public class JudgeDispatcher {
             } else {
                 isOk = redisUtils.llPush(Constants.Queue.GENERAL_JUDGE_WAITING.getName(), JSONUtil.toJsonStr(task));
             }
+            JudgeTrace.record(trace, judgeId, "enqueue", start, isOk ? "ok" : "failed");
             if (!isOk) {
                 judgeEntityService.updateById(new Judge()
                         .setSubmitId(judgeId)
@@ -59,7 +79,7 @@ public class JudgeDispatcher {
             // 调用判题任务处理
             judgeReceiver.processWaitingTask();
         } catch (Exception e) {
-            log.error("调用redis将判题纳入判题等待队列异常--------------->{}", e.getMessage());
+            JudgeTrace.record(trace, judgeId, "publish_error", start, e.getClass().getSimpleName());
             judgeEntityService.failToUseRedisPublishJudge(judgeId, pid, isContest);
         }
     }

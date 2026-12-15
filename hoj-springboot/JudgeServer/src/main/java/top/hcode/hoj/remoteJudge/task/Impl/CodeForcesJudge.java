@@ -10,7 +10,6 @@ import cn.hutool.json.JSONException;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.HttpStatus;
 import org.springframework.util.StringUtils;
 import top.hcode.hoj.pojo.entity.judge.JudgeCase;
 import top.hcode.hoj.remoteJudge.entity.RemoteJudgeDTO;
@@ -84,8 +83,8 @@ public class CodeForcesJudge extends RemoteJudgeStrategy {
 
         if (!homePage.contains("/logout\">") || !homePage.contains("<a href=\"/profile/" + remoteJudgeDTO.getUsername() + "\"")) {
             login();
-            if (remoteJudgeDTO.getLoginStatus() != HttpStatus.SC_MOVED_TEMPORARILY) {
-                log.error("[Codeforces] Error Username:[{}], Password:[{}]", remoteJudgeDTO.getUsername(), remoteJudgeDTO.getPassword());
+            if (remoteJudgeDTO.getLoginStatus() != java.net.HttpURLConnection.HTTP_MOVED_TEMP) {
+                log.error("[Codeforces] Remote login failed");
                 String msg = "[Codeforces] Failed to Login, possibly due to incorrect remote judge account or password of codeforces!";
                 throw new RuntimeException(msg);
             }
@@ -98,8 +97,8 @@ public class CodeForcesJudge extends RemoteJudgeStrategy {
             // 如果提交出现403可能是cookie失效了，再执行登录，重新提交
             remoteJudgeDTO.setCookies(null);
             login();
-            if (remoteJudgeDTO.getLoginStatus() != HttpStatus.SC_MOVED_TEMPORARILY) {
-                log.error("[Codeforces] Error Username:[{}], Password:[{}]", remoteJudgeDTO.getUsername(), remoteJudgeDTO.getPassword());
+            if (remoteJudgeDTO.getLoginStatus() != java.net.HttpURLConnection.HTTP_MOVED_TEMP) {
+                log.error("[Codeforces] Remote login failed");
                 String msg = "[Codeforces] Failed to Login, possibly due to incorrect remote judge account or password of codeforces!";
                 throw new RuntimeException(msg);
             }
@@ -435,7 +434,7 @@ public class CodeForcesJudge extends RemoteJudgeStrategy {
         request.header("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36");
         HttpResponse response = request.execute();
         remoteJudgeDTO.setSubmitStatus(response.getStatus());
-        if (response.getStatus() != HttpStatus.SC_MOVED_TEMPORARILY) {
+        if (response.getStatus() != java.net.HttpURLConnection.HTTP_MOVED_TEMP) {
             if (response.body().contains("error for__programTypeId")) {
                 String log = String.format("Codeforces[%s] [%s]:Failed to submit code, caused by `Language Rejected`", remoteJudgeDTO.getContestId(), remoteJudgeDTO.getProblemNum());
                 throw new RuntimeException(log);

@@ -315,3 +315,15 @@ EXPOSE 8088
 EXPOSE 5050
 
 ```
+
+## C++23 判题
+
+Linux amd64 判题机可用仓库根目录下的 `sandbox/Dockerfile.cpp23` 为已有判题镜像添加 G++ 14。
+
+```sh
+docker build --platform linux/amd64 -t hoj-judge-cpp23 -f sandbox/Dockerfile.cpp23 .
+```
+
+部署时把 Docker Compose 的判题镜像改为 `hoj-judge-cpp23`，并用当前仓库构建的 JudgeServer JAR 替换镜像内的 `/judge/server/app.jar`。同时部署当前仓库构建的后端 JAR。确认全部在线判题机的 `/version` 返回 `G++ 14.4.0 (C++23)` 后，在 HOJ 数据库执行 `sqlAndsetting/cpp23.sql`。
+
+迁移会按题目现有的普通和 O2 版 C++ 20 选项分别加入 C++23 和 C++23 With O2。新题可在编辑界面选择这两个语言选项。

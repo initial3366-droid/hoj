@@ -1,16 +1,20 @@
 package top.hcode.hoj.dao;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.stereotype.Service;
+import top.hcode.hoj.mapper.UserAcproblemMapper;
 import top.hcode.hoj.pojo.entity.user.UserAcproblem;
 
 /**
  * <p>
- *  服务类
+ *  服务实现类
  * </p>
  *
  * @author Himit_ZH
  * @since 2020-10-23
  */
-public interface UserAcproblemEntityService extends IService<UserAcproblem> {
+@Service
+public class UserAcproblemEntityService extends ServiceImpl<UserAcproblemMapper, UserAcproblem> {
 
 }

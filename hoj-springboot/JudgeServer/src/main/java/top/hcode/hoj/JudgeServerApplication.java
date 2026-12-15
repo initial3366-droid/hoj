@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
  * @Date: 2020/10/29 22:12
  * @Description: 判题机服务系统启动类
  */
+@org.springframework.scheduling.annotation.EnableScheduling
 @EnableDiscoveryClient
 @SpringBootApplication
 @EnableAsync(proxyTargetClass=true) //开启异步注解

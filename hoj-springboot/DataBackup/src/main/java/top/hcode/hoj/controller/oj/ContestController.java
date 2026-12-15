@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.oj;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.ContestManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +15,6 @@ import top.hcode.hoj.pojo.dto.RegisterContestDTO;
 import top.hcode.hoj.pojo.dto.UserReadContestAnnouncementDTO;
 import top.hcode.hoj.pojo.entity.common.Announcement;
 import top.hcode.hoj.pojo.vo.*;
-import top.hcode.hoj.service.oj.ContestService;
 
 import java.util.*;
 
@@ -28,7 +29,7 @@ import java.util.*;
 public class ContestController {
 
     @Autowired
-    private ContestService contestService;
+    private ContestManager contestManager;
 
 
     /**
@@ -45,7 +46,7 @@ public class ContestController {
                                                          @RequestParam(value = "status", required = false) Integer status,
                                                          @RequestParam(value = "type", required = false) Integer type,
                                                          @RequestParam(value = "keyword", required = false) String keyword) {
-        return contestService.getContestList(limit, currentPage, status, type, keyword);
+        return CommonResult.successResponse(contestManager.getContestList(limit, currentPage, status, type, keyword));
     }
 
     /**
@@ -57,8 +58,7 @@ public class ContestController {
     @GetMapping("/get-contest-info")
     @RequiresAuthentication
     public CommonResult<ContestVO> getContestInfo(@RequestParam(value = "cid", required = true) Long cid) {
-
-        return contestService.getContestInfo(cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestInfo(cid)));
     }
 
     /**
@@ -70,7 +70,7 @@ public class ContestController {
     @PostMapping("/register-contest")
     @RequiresAuthentication
     public CommonResult<Void> toRegisterContest(@RequestBody RegisterContestDTO registerContestDto) {
-        return contestService.toRegisterContest(registerContestDto);
+        return ApiCall.execute(() -> contestManager.toRegisterContest(registerContestDto));
     }
 
     /**
@@ -82,8 +82,7 @@ public class ContestController {
     @RequiresAuthentication
     @GetMapping("/get-contest-access")
     public CommonResult<AccessVO> getContestAccess(@RequestParam(value = "cid") Long cid) {
-
-        return contestService.getContestAccess(cid);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestAccess(cid)));
     }
 
 
@@ -96,8 +95,7 @@ public class ContestController {
     @GetMapping("/get-contest-problem")
     public CommonResult<List<ContestProblemVO>> getContestProblem(@RequestParam(value = "cid", required = true) Long cid,
                                                                   @RequestParam(value = "containsEnd", defaultValue = "false") Boolean containsEnd) {
-
-        return contestService.getContestProblem(cid, containsEnd);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestProblem(cid, containsEnd)));
     }
 
     @GetMapping("/get-contest-problem-details")
@@ -105,8 +103,7 @@ public class ContestController {
     public CommonResult<ProblemInfoVO> getContestProblemDetails(@RequestParam(value = "cid", required = true) Long cid,
                                                                 @RequestParam(value = "displayId", required = true) String displayId,
                                                                 @RequestParam(value = "containsEnd", defaultValue = "false") Boolean containsEnd) {
-
-        return contestService.getContestProblemDetails(cid, displayId, containsEnd);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestProblemDetails(cid, displayId, containsEnd)));
     }
 
 
@@ -122,17 +119,7 @@ public class ContestController {
                                                                  @RequestParam(value = "beforeContestSubmit", required = true) Boolean beforeContestSubmit,
                                                                  @RequestParam(value = "completeProblemID", defaultValue = "false") Boolean completeProblemID,
                                                                  @RequestParam(value = "containsEnd", defaultValue = "false") Boolean containsEnd) {
-
-        return contestService.getContestSubmissionList(limit,
-                currentPage,
-                onlyMine,
-                displayId,
-                searchStatus,
-                searchUsername,
-                searchCid,
-                beforeContestSubmit,
-                completeProblemID,
-                containsEnd);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestSubmissionList(limit, currentPage, onlyMine, displayId, searchStatus, searchUsername, searchCid, beforeContestSubmit, completeProblemID, containsEnd)));
     }
 
 
@@ -145,8 +132,7 @@ public class ContestController {
     @PostMapping("/get-contest-rank")
     @RequiresAuthentication
     public CommonResult<IPage> getContestRank(@RequestBody ContestRankDTO contestRankDto) {
-
-        return contestService.getContestRank(contestRankDto);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestRank(contestRankDto)));
     }
 
 
@@ -161,8 +147,7 @@ public class ContestController {
     public CommonResult<IPage<AnnouncementVO>> getContestAnnouncement(@RequestParam(value = "cid", required = true) Long cid,
                                                                       @RequestParam(value = "limit", required = false) Integer limit,
                                                                       @RequestParam(value = "currentPage", required = false) Integer currentPage) {
-
-        return contestService.getContestAnnouncement(cid, limit, currentPage);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestManager.getContestAnnouncement(cid, limit, currentPage)));
     }
 
 
@@ -176,7 +161,7 @@ public class ContestController {
     @PostMapping("/get-contest-not-read-announcement")
     @RequiresAuthentication
     public CommonResult<List<Announcement>> getContestUserNotReadAnnouncement(@RequestBody UserReadContestAnnouncementDTO userReadContestAnnouncementDto) {
-        return contestService.getContestUserNotReadAnnouncement(userReadContestAnnouncementDto);
+        return CommonResult.successResponse(contestManager.getContestUserNotReadAnnouncement(userReadContestAnnouncementDto));
     }
 
 
@@ -190,8 +175,7 @@ public class ContestController {
     @PostMapping("/submit-print-text")
     @RequiresAuthentication
     public CommonResult<Void> submitPrintText(@RequestBody ContestPrintDTO contestPrintDto) {
-
-        return contestService.submitPrintText(contestPrintDto);
+        return ApiCall.execute(() -> contestManager.submitPrintText(contestPrintDto));
     }
 
 

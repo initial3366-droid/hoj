@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -44,7 +45,7 @@ import top.hcode.hoj.validator.ContestValidator;
 import top.hcode.hoj.validator.GroupValidator;
 import top.hcode.hoj.validator.JudgeValidator;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -55,6 +56,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class JudgeManager {
+    @Autowired
+    private PublicAuthorNames publicAuthorNames;
+
     @Autowired
     private JudgeEntityService judgeEntityService;
 
@@ -105,6 +109,7 @@ public class JudgeManager {
      * @Description 核心方法 判题通过openfeign调用判题系统服务
      * @Since 2020/10/30
      */
+    @Transactional(rollbackFor = Exception.class)
     public Judge submitProblemJudge(SubmitJudgeDTO judgeDto) throws StatusForbiddenException, StatusFailException, StatusNotFoundException, StatusAccessDeniedException, AccessException {
 
         judgeValidator.validateSubmissionInfo(judgeDto);
@@ -241,7 +246,7 @@ public class JudgeManager {
     @Transactional(rollbackFor = Exception.class)
     public Judge resubmit(Long submitId) throws StatusNotFoundException, StatusForbiddenException {
 
-        Judge judge = judgeEntityService.getById(submitId);
+        Judge judge = judgeEntityService.getOne(new QueryWrapper<Judge>().eq("submit_id",submitId).last("FOR UPDATE"));
         if (judge == null) {
             throw new StatusNotFoundException("此提交数据不存在！");
         }
@@ -287,6 +292,9 @@ public class JudgeManager {
             isHasSubmitIdRemoteRejudge = true;
         }
 
+        if (!problem.getIsRemote() && (judge.getStatus() == 5 || judge.getStatus() == 6 || judge.getStatus() == 7)) {
+            throw new StatusForbiddenException("当前提交正在评测中，请稍后再试！");
+        }
         // 重新进入等待队列
         judge.setStatus(Constants.Judge.STATUS_PENDING.getStatus());
         judge.setVersion(judge.getVersion() + 1);
@@ -333,6 +341,7 @@ public class JudgeManager {
 
         boolean isRoot = SecurityUtils.getSubject().hasRole("root"); // 是否为超级管理员
 
+        if (!isRoot) judge.setIp(null);
         // 清空vj信息
         judge.setVjudgeUsername(null);
         judge.setVjudgeSubmitId(null);
@@ -387,7 +396,7 @@ public class JudgeManager {
             if (!judge.getShare()
                     && !isRoot
                     && !isProblemAdmin
-                    && !(judge.getGid() != null
+                    && !(userRolesVo != null && judge.getGid() != null
                     && groupValidator.isGroupRoot(userRolesVo.getUid(), judge.getGid()))) {
                 if (userRolesVo != null) { // 当前是登陆状态
                     // 需要判断是否为当前登陆用户自己的提交代码
@@ -418,6 +427,7 @@ public class JudgeManager {
                 judge.getStatus().intValue() != Constants.Judge.STATUS_SUBMITTED_FAILED.getStatus()) {
             judge.setErrorMessage("The error message does not support viewing.");
         }
+        submissionInfoVo.setAuthorRealName(publicAuthorNames.byUid(judge.getUid()));
         submissionInfoVo.setSubmission(judge);
         submissionInfoVo.setCodeShare(problem.getCodeShare());
 
@@ -480,7 +490,7 @@ public class JudgeManager {
 
         String uid = null;
         // 只查看当前用户的提交
-        if (onlyMine) {
+        if (Boolean.TRUE.equals(onlyMine)) {
             // 需要获取一下该token对应用户的数据（有token便能获取到）
             AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();
 
@@ -522,11 +532,13 @@ public class JudgeManager {
 
         QueryWrapper<Judge> queryWrapper = new QueryWrapper<>();
         // lambada表达式过滤掉code
-        queryWrapper.select(Judge.class, info -> !info.getColumn().equals("code")).in("submit_id", submitIds);
+        queryWrapper.select(Judge.class, info -> !info.getColumn().equals("code"))
+                .eq("cid", 0).in("submit_id", submitIds);
         List<Judge> judgeList = judgeEntityService.list(queryWrapper);
         HashMap<Long, Object> result = new HashMap<>();
         for (Judge judge : judgeList) {
             judge.setCode(null);
+            judge.setIp(null);
             judge.setErrorMessage(null);
             judge.setVjudgeUsername(null);
             judge.setVjudgeSubmitId(null);
@@ -556,6 +568,7 @@ public class JudgeManager {
 
         Contest contest = contestEntityService.getById(submitIdListDto.getCid());
 
+        if (contest == null) throw new StatusNotFoundException("比赛不存在");
         boolean isContestAdmin = isRoot
                 || userRolesVo.getUid().equals(contest.getUid())
                 || (contest.getIsGroup() && groupValidator.isGroupRoot(userRolesVo.getUid(), contest.getGid()));
@@ -567,11 +580,13 @@ public class JudgeManager {
         queryWrapper.select(Judge.class, info -> !info.getColumn().equals("code"))
                 .in("submit_id", submitIdListDto.getSubmitIds())
                 .eq("cid", submitIdListDto.getCid())
-                .between(isSealRank, "submit_time", contest.getStartTime(), contest.getSealRankTime());
+                .ge(isSealRank, "submit_time", contest.getStartTime())
+                .lt(isSealRank, "submit_time", contest.getSealRankTime());
         List<Judge> judgeList = judgeEntityService.list(queryWrapper);
         HashMap<Long, Object> result = new HashMap<>();
         for (Judge judge : judgeList) {
             judge.setCode(null);
+            judge.setIp(null);
             judge.setDisplayPid(null);
             judge.setErrorMessage(null);
             judge.setVjudgeUsername(null);

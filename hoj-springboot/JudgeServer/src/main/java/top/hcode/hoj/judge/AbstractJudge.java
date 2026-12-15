@@ -103,11 +103,18 @@ public abstract class AbstractJudge {
 
     public abstract JSONObject checkMultipleResult(SandBoxRes userSandBoxRes, SandBoxRes interactiveSandBoxRes, JudgeDTO judgeDTO, JudgeGlobalDTO judgeGlobalDTO);
 
+    // Only the fixed commands from language.yml are shared. Never cache case-specific paths.
+    private static final java.util.concurrent.ConcurrentMap<String, List<String>> RUN_COMMANDS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     protected static List<String> parseRunCommand(String command,
                                                   String testCaseInputName,
                                                   String userOutputName,
                                                   String testCaseOutputName) {
 
+        if (testCaseInputName == null && userOutputName == null && testCaseOutputName == null) {
+            return RUN_COMMANDS.computeIfAbsent(command, key -> List.copyOf(JudgeUtils.translateCommandline(key)));
+        }
         if (testCaseInputName != null) {
             command = command.replace("{std_input}",
                     Constants.JudgeDir.TMPFS_DIR.getContent() + File.separator + testCaseInputName);

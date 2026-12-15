@@ -7,16 +7,6 @@
             : $t('m.Based_on_The_Highest_Score_Submitted_For_Each_Problem')
         }}）</span>
     </div>
-    <div
-      v-show="showChart"
-      class="echarts"
-    >
-      <ECharts
-        :options="options"
-        ref="chart"
-        :autoresize="true"
-      ></ECharts>
-    </div>
     <el-row>
       <el-col
         :xs="24"
@@ -109,6 +99,7 @@
         align="center"
         ref="OIContestRank"
         :data="dataRank"
+        :loading="loadingRank"
         :cell-class-name="cellClassName"
         @cell-click="getUserProblemSubmission"
       >
@@ -386,6 +377,16 @@
       @on-page-size-change="getContestRankData(1)"
       :layout="'prev, pager, next, sizes'"
     ></Pagination>
+    <div
+      v-show="showChart"
+      v-loading="loadingRank"
+      class="echarts"
+    >
+      <ECharts
+        :options="options"
+        :autoresize="true"
+      ></ECharts>
+    </div>
   </el-card>
 </template>
 <script>
@@ -491,15 +492,10 @@ export default {
       return window.screen.width < 768;
     },
   },
-  watch: {
-    isContainsAfterContestJudge(newVal, OldVal) {
-      this.getContestRankData(this.page);
-    },
-  },
   methods: {
     ...mapActions(["getContestProblems"]),
 
-    cellClassName({ row, rowIndex, column, columnIndex }) {
+    cellClassName({ row, rowIndex, column }) {
       if (row.username == this.userInfo.username) {
         if (
           column.property == "rank" ||
@@ -521,15 +517,7 @@ export default {
         column.property !== "username" &&
         column.property !== "realname"
       ) {
-        if (this.isContestAdmin) {
-          return row.cellClassName[
-            [this.contestProblems[columnIndex - 4].displayId]
-          ];
-        } else {
-          return row.cellClassName[
-            [this.contestProblems[columnIndex - 3].displayId]
-          ];
-        }
+        return row.cellClassName[column.property];
       } else {
         if (row.isConcerned && column.property !== "username") {
           return "bg-concerned";
@@ -591,7 +579,7 @@ export default {
     },
     applyToTable(dataRank) {
       dataRank.forEach((rank, i) => {
-        let submissionInfo = rank.submissionInfo;
+        const submissionInfo = rank.submissionInfo || {};
         let timeInfo = rank.timeInfo;
         let cellClass = {};
         if (this.concernedList.indexOf(rank.uid) != -1) {

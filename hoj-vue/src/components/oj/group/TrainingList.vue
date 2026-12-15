@@ -39,7 +39,7 @@
         <template v-slot="{ row }">
           <p>{{ $t('m.Created_Time') }}: {{ row.gmtCreate | localtime }}</p>
           <p>{{ $t('m.Update_Time') }}: {{ row.gmtModified | localtime }}</p>
-          <p>{{ $t('m.Creator') }}: {{ row.author }}</p>
+          <p>{{ $t('m.Creator') }}: {{ row.authorRealName | authorName }}</p>
         </template>
       </vxe-table-column>
       <vxe-table-column min-width="150" :title="$t('m.Option')">

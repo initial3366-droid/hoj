@@ -2,6 +2,7 @@ import moment from 'moment'
 import api from '@/common/api'
 import { CONTEST_STATUS, CONTEST_TYPE } from '@/common/constants'
 import time from '@/common/time'
+let problemRequest = 0
 const state = {
   now: moment(),
   intoAccess: false, // 比赛进入权限
@@ -195,6 +196,7 @@ const mutations = {
     state.submitAccess = payload.submitAccess
   },
   clearContest (state) {
+    problemRequest++
     state.contest = {}
     state.contestProblems = []
     state.intoAccess = false
@@ -238,29 +240,27 @@ const actions = {
       })
     })
   },
-  getScoreBoardContestInfo ({commit, rootState, dispatch}) {
-    return new Promise((resolve, reject) => {
-      api.getScoreBoardContestInfo(rootState.route.params.contestID).then((res) => {
-        resolve(res)
-        let contest = res.data.data.contest;
-        commit('changeContest', {contest: contest})
-        commit('now', {now: moment(contest.now)})
-      }, err => {
-        reject(err)
-      })
-    })
+  async getScoreBoardContestInfo ({commit, rootState}) {
+    const cid = rootState.route.params.contestID
+    const res = await api.getScoreBoardContestInfo(cid)
+    if (cid === rootState.route.params.contestID) {
+      const contest = res.data.data.contest
+      commit('changeContest', {contest})
+      commit('now', {now: moment(contest.now)})
+    }
+    return res
   },
 
-  getContestProblems ({commit, rootState}) {
-    return new Promise((resolve, reject) => {
-      api.getContestProblemList(rootState.route.params.contestID, rootState.contest.isContainsAfterContestJudge).then(res => {
-        resolve(res)
-        commit('changeContestProblems', {contestProblems: res.data.data})
-      }, (err) => {
-        commit('changeContestProblems', {contestProblems: []})
-        reject(err)
-      })
-    })
+  async getContestProblems ({commit, rootState}) {
+    const cid = rootState.route.params.contestID
+    const containsEnd = rootState.contest.isContainsAfterContestJudge
+    const request = ++problemRequest
+    const res = await api.getContestProblemList(cid, containsEnd)
+    if (request === problemRequest && cid === rootState.route.params.contestID &&
+        containsEnd === rootState.contest.isContainsAfterContestJudge) {
+      commit('changeContestProblems', {contestProblems: res.data.data})
+    }
+    return res
   },
   getContestAccess ({commit, rootState},contestType) {
     return new Promise((resolve, reject) => {

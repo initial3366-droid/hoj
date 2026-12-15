@@ -1,5 +1,7 @@
 package top.hcode.hoj.judge;
 
+import top.hcode.hoj.pojo.entity.judge.JudgeCase;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import top.hcode.hoj.common.exception.SystemError;
@@ -13,7 +15,7 @@ import top.hcode.hoj.pojo.entity.problem.Problem;
 import top.hcode.hoj.pojo.entity.user.UserAcproblem;
 import top.hcode.hoj.util.Constants;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.HashMap;
 
 /**
@@ -37,6 +39,10 @@ public class JudgeContext {
     private LanguageConfigLoader languageConfigLoader;
 
     public Judge Judge(Problem problem, Judge judge) {
+        return evaluate(problem, judge, null, null);
+    }
+
+    public Judge evaluate(Problem problem, Judge judge, List<JudgeCase> output, String compilerScope) {
 
         // c和c++为一倍时间和空间，其它语言为2倍时间和空间
         LanguageConfig languageConfig = languageConfigLoader.getLanguageConfigByName(judge.getLanguage());
@@ -47,7 +53,7 @@ public class JudgeContext {
             problem.setMemoryLimit(problem.getMemoryLimit() * 2);
         }
 
-        HashMap<String, Object> judgeResult = judgeStrategy.judge(problem, judge);
+        HashMap<String, Object> judgeResult = judgeStrategy.judge(problem, judge, output, compilerScope);
 
         Judge finalJudgeRes = new Judge();
         finalJudgeRes.setSubmitId(judge.getSubmitId());

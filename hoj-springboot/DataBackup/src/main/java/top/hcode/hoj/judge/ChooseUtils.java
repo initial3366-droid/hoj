@@ -30,7 +30,10 @@ import java.util.List;
 @Slf4j(topic = "hoj")
 public class ChooseUtils {
 
-    @Autowired
+    @Value("${hoj.static-node:}")
+    private String staticNode;
+
+    @Autowired(required = false)
     private NacosDiscoveryProperties discoveryProperties;
 
     @Value("${service-url.name}")
@@ -53,47 +56,25 @@ public class ChooseUtils {
      */
     @Transactional(rollbackFor = Exception.class)
     public JudgeServer chooseServer(Boolean isRemote) {
-        // 获取该微服务的所有健康实例
-        List<Instance> instances = getInstances(JudgeServiceName);
-        if (instances.size() <= 0) {
-            return null;
+        List<String> urls;
+        if (!staticNode.isEmpty()) {
+            urls = Collections.singletonList(staticNode);
+        } else {
+            urls = getInstances(JudgeServiceName).stream()
+                    .map(node -> node.getIp() + ":" + node.getPort()).toList();
         }
-        List<String> keyList = new ArrayList<>();
-        // 获取当前健康实例取出ip和port拼接
-        for (Instance instance : instances) {
-            keyList.add(instance.getIp() + ":" + instance.getPort());
-        }
-
-        // 过滤出小于或等于规定最大并发判题任务数的服务实例且健康的判题机
-        QueryWrapper<JudgeServer> judgeServerQueryWrapper = new QueryWrapper<>();
-        judgeServerQueryWrapper
-                .in("url", keyList)
-                .eq("is_remote", isRemote)
-                .orderByAsc("task_number")
-                .last("for update"); // 开启悲观锁
-
-        /**
-         * 如果一个条件无法通过索引快速过滤，存储引擎层面就会将所有记录加锁后返回，
-         * 再由MySQL Server层进行过滤，但在实际使用过程当中，MySQL做了一些改进，
-         * 在MySQL Server过滤条件，发现不满足后，会调用unlock_row方法，
-         * 把不满足条件的记录释放锁 (违背了二段锁协议的约束)。
-         */
-        List<JudgeServer> judgeServerList = judgeServerEntityService.list(judgeServerQueryWrapper);
-
-        // 获取可用判题机
-        for (JudgeServer judgeServer : judgeServerList) {
-            if (judgeServer.getTaskNumber() < judgeServer.getMaxTaskNumber()) {
-                judgeServer.setTaskNumber(judgeServer.getTaskNumber() + 1);
-                boolean isOk = judgeServerEntityService.updateById(judgeServer);
-                if (isOk) {
-                    return judgeServer;
-                }
-            }
-        }
-
-        return null;
+        if (urls.isEmpty()) return null;
+        // Reserve under the same row lock as the legacy dispatcher. Write only the counter.
+        JudgeServer node = judgeServerEntityService.getOne(new QueryWrapper<JudgeServer>()
+                .in("url", urls).eq("is_remote", isRemote).apply("task_number < max_task_number")
+                .orderByAsc("task_number", "id").last("LIMIT 1 FOR UPDATE"));
+        if (node == null) return null;
+        boolean reserved = judgeServerEntityService.update(new UpdateWrapper<JudgeServer>()
+                .eq("id", node.getId()).setSql("task_number = task_number + 1"));
+        if (!reserved) return null;
+        node.setTaskNumber(node.getTaskNumber() + 1);
+        return node;
     }
-
 
     @Transactional(rollbackFor = Exception.class)
     @Deprecated
@@ -150,6 +131,13 @@ public class ChooseUtils {
      * @Since 2021/4/15
      */
     private List<Instance> getInstances(String serviceId) {
+        if (!staticNode.isEmpty()) {
+            String[] address = staticNode.split(":");
+            Instance instance = new Instance();
+            instance.setIp(address[0]);
+            instance.setPort(Integer.parseInt(address[1]));
+            return Collections.singletonList(instance);
+        }
         // 获取服务发现的相关API
         NamingService namingService = discoveryProperties.namingServiceInstance();
         try {

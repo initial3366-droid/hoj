@@ -26,7 +26,7 @@ public class UserInfo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    @TableId(value = "uuid",type =IdType.UUID)
+    @TableId(value = "uuid",type =IdType.ASSIGN_UUID)
     private String uuid;
 
     @ApiModelProperty(value = "用户名")
@@ -35,50 +35,50 @@ public class UserInfo implements Serializable {
     @ApiModelProperty(value = "密码")
     private String password;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "昵称")
     private String nickname;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "学校")
     private String school;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "专业")
     private String course;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "学号")
     private String number;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "性别")
     private String gender;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "真实姓名")
     private String realname;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "cf的username")
     private String cfUsername;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "github地址")
     private String github;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "博客地址")
     private String blog;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "邮箱")
     private String email;
 
     @ApiModelProperty(value = "头像地址")
     private String avatar;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     @ApiModelProperty(value = "个性介绍")
     private String signature;
 

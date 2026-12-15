@@ -48,7 +48,7 @@ public class DashboardManager {
     }
 
     public Map<Object, Object> getDashboardInfo() {
-        int userNum = userInfoEntityService.count();
+        int userNum = Math.toIntExact(userInfoEntityService.count());
         int recentContestNum = contestEntityService.getWithinNext14DaysContests().size();
         int todayJudgeNum = judgeEntityService.getTodayJudgeNum();
         return MapUtil.builder()

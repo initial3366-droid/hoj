@@ -385,7 +385,7 @@
             </template>
           </vxe-table-column>
           <vxe-table-column
-            field="username"
+            field="authorRealName"
             :title="$t('m.Author')"
             min-width="96"
             show-overflow
@@ -394,7 +394,7 @@
               <a
                 @click="goUserHome(row.username, row.uid)"
                 style="color: rgb(87, 163, 243)"
-              >{{ row.username }}</a>
+              >{{ row.authorRealName | authorName }}</a>
             </template>
           </vxe-table-column>
           <vxe-table-column
@@ -631,7 +631,7 @@ export default {
         // 重新加载该行数据到view
         xTable.reloadRow(row, null, null);
 
-        this.submissions[row.index] = res.data.data;
+        this.submissions[row.index] = { ...res.data.data, authorRealName: row.authorRealName };
         myMessage.success(this.$i18n.t("m.Resubmitted_Successfully"));
 
         // 加入待重判列表
@@ -852,7 +852,7 @@ export default {
           // 重新加载该行数据到view
           xTable.reloadRow(row, null, null);
 
-          this.submissions[row.index] = res.data.data;
+          this.submissions[row.index] = { ...res.data.data, authorRealName: row.authorRealName };
           this.submissions[row.index].loading = false;
           myMessage.success(this.$i18n.t("m.Rejudge_successfully"));
 

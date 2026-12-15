@@ -1,0 +1,17 @@
+hoj:
+  db:
+    host: ${mysql-host}
+    port: ${mysql-port}
+    name: ${mysql-name}
+    username: ${mysql-username}
+    password: ${mysql-password}
+  judge:
+    token: ${HOJ_JUDGE_TOKEN}
+  redis:
+    host: ${redis-host}
+    port: ${redis-port}
+    password: ${redis-password}
+  jwt:
+    secret: ${HOJ_JWT_SECRET}
+    expire: 86400
+    checkRefreshExpire: 43200

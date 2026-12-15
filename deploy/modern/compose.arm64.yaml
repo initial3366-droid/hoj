@@ -1,0 +1,11 @@
+# Optional override for an isolated ARM64 runner with a verified go-judge toolchain.
+services:
+  sandbox:
+    image: ${HOJ_ARM64_IMAGE:?Set a trusted ARM64 go-judge image}
+    pull_policy: never
+    platform: linux/arm64
+    entrypoint: ["/usr/local/bin/go-judge", "--http-addr=:5050", "--silent=true", "--file-timeout=5m", "--parallelism=${MAX_TASK_NUM:-2}"]
+  judge:
+    environment:
+      HOJ_SANDBOX_PYTHON: "3.11"
+      HOJ_SANDBOX_LANGUAGES: "GCC 12.2,G++ 12.2,Python 3.11,OpenJDK 17"

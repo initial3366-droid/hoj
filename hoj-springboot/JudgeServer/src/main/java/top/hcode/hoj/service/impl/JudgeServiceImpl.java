@@ -1,5 +1,10 @@
 package top.hcode.hoj.service.impl;
 
+import top.hcode.hoj.contract.JudgeProtocol;
+import top.hcode.hoj.pojo.entity.judge.JudgeCase;
+import java.util.ArrayList;
+import java.util.List;
+import top.hcode.hoj.JudgeTrace;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +24,7 @@ import top.hcode.hoj.remoteJudge.RemoteJudgeContext;
 import top.hcode.hoj.service.JudgeService;
 import top.hcode.hoj.util.Constants;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import java.util.HashMap;
 import java.util.Objects;
 
@@ -47,6 +52,55 @@ public class JudgeServiceImpl implements JudgeService {
     @Autowired
     private RemoteJudgeContext remoteJudgeContext;
 
+    // Select the execution inputs only. Each evaluation adjusts its own mutable limits.
+    private Problem evaluationProblem(Long pid) {
+        return problemEntityService.getOne(new QueryWrapper<Problem>()
+                .select("id", "type", "io_score", "difficulty", "judge_mode", "judge_case_mode",
+                        "time_limit", "memory_limit", "stack_limit", "user_extra_file", "judge_extra_file",
+                        "case_version", "spj_code", "spj_language", "problem_id", "is_remove_end_blank",
+                        "is_file_io", "io_read_file_name", "io_write_file_name", "is_remote")
+                .eq("id", pid));
+    }
+
+    // V2 only computes. The business service owns all writes and verifies the lease.
+    @Override
+    public JudgeProtocol.Result evaluate(JudgeProtocol.Request request) {
+        Problem problem = evaluationProblem(request.problemId);
+        if (problem == null || Boolean.TRUE.equals(problem.getIsRemote())) {
+            throw new IllegalArgumentException("Unknown local problem");
+        }
+        Judge input = new Judge().setSubmitId(request.submitId).setPid(request.problemId)
+                .setCode(request.code).setLanguage(request.language);
+        List<JudgeCase> cases = new ArrayList<>();
+        Judge result = judgeContext.evaluate(problem, input, cases, request.compilerScope);
+        JudgeProtocol.Result response = new JudgeProtocol.Result();
+        response.submitId = request.submitId;
+        response.generation = request.generation;
+        response.leaseId = request.leaseId;
+        response.status = result.getStatus();
+        response.score = result.getScore();
+        response.oiRankScore = result.getOiRankScore();
+        response.memory = result.getMemory();
+        response.time = result.getTime();
+        response.errorMessage = result.getErrorMessage();
+        for (JudgeCase row : cases) {
+            JudgeProtocol.Case item = new JudgeProtocol.Case();
+            item.caseId = row.getCaseId();
+            item.time = row.getTime();
+            item.memory = row.getMemory();
+            item.score = row.getScore();
+            item.status = row.getStatus();
+            item.inputData = row.getInputData();
+            item.outputData = row.getOutputData();
+            item.userOutput = row.getUserOutput();
+            item.groupNum = row.getGroupNum();
+            item.mode = row.getMode();
+            item.seq = row.getSeq();
+            response.cases.add(item);
+        }
+        return response;
+    }
+
     @Override
     public void judge(Judge judge) {
         // 标志该判题过程进入编译阶段
@@ -72,35 +126,17 @@ public class JudgeServiceImpl implements JudgeService {
         }
 
         // 进行判题操作
-        QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
-        problemQueryWrapper.select("id",
-                        "type",
-                        "io_score",
-                        "difficulty",
-                        "judge_mode",
-                        "judge_case_mode",
-                        "time_limit",
-                        "memory_limit",
-                        "stack_limit",
-                        "user_extra_file",
-                        "judge_extra_file",
-                        "case_version",
-                        "spj_code",
-                        "spj_language",
-                        "problem_id",
-                        "is_remove_end_blank",
-                        "is_file_io",
-                        "io_read_file_name",
-                        "io_write_file_name")
-                .eq("id", judge.getPid());
-        Problem problem = problemEntityService.getOne(problemQueryWrapper);
+        Problem problem = evaluationProblem(judge.getPid());
         Judge finalJudgeRes = judgeContext.Judge(problem, judge);
 
         // 更新该次提交
-        judgeEntityService.updateById(finalJudgeRes);
+        long writeStart = System.nanoTime();
+        boolean saved = judgeEntityService.updateById(finalJudgeRes);
+        JudgeTrace.stage(judge.getSubmitId(), "write", writeStart, saved ? finalJudgeRes.getStatus() : "miss");
 
         if (!Objects.equals(finalJudgeRes.getStatus(), Constants.Judge.STATUS_SUBMITTED_FAILED.getStatus())) {
             // 更新其它表
+            long statsStart = System.nanoTime();
             judgeContext.updateOtherTable(finalJudgeRes.getSubmitId(),
                     finalJudgeRes.getStatus(),
                     judge.getCid(),
@@ -109,6 +145,7 @@ public class JudgeServiceImpl implements JudgeService {
                     judge.getGid(),
                     finalJudgeRes.getScore(),
                     finalJudgeRes.getTime());
+            JudgeTrace.stage(judge.getSubmitId(), "stats", statsStart, "ok");
         }
     }
 

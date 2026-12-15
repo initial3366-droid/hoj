@@ -1,5 +1,6 @@
 package top.hcode.hoj.controller.oj;
 
+import top.hcode.hoj.manager.oj.HomeManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,13 +10,12 @@ import org.springframework.web.bind.annotation.RestController;
 import top.hcode.hoj.annotation.AnonApi;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.vo.*;
-import top.hcode.hoj.service.oj.HomeService;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-;
+
 
 /**
  * @Author: Himit_ZH
@@ -28,7 +28,7 @@ import java.util.Map;
 public class HomeController {
 
     @Autowired
-    private HomeService homeService;
+    private HomeManager homeManager;
 
     /**
      * @MethodName getRecentContest
@@ -40,7 +40,7 @@ public class HomeController {
 
     @GetMapping("/get-recent-contest")
     public CommonResult<List<ContestVO>> getRecentContest() {
-        return homeService.getRecentContest();
+        return CommonResult.successResponse(homeManager.getRecentContest());
     }
 
 
@@ -53,7 +53,7 @@ public class HomeController {
      */
     @GetMapping("/home-carousel")
     public CommonResult<List<HashMap<String, Object>>> getHomeCarousel() {
-        return homeService.getHomeCarousel();
+        return CommonResult.successResponse(homeManager.getHomeCarousel());
     }
 
 
@@ -66,7 +66,7 @@ public class HomeController {
      */
     @GetMapping("/get-recent-seven-ac-rank")
     public CommonResult<List<ACMRankVO>> getRecentSevenACRank() {
-        return homeService.getRecentSevenACRank();
+        return CommonResult.successResponse(homeManager.getRecentSevenACRank());
     }
 
 
@@ -79,7 +79,7 @@ public class HomeController {
      */
     @GetMapping("/get-recent-other-contest")
     public CommonResult<List<HashMap<String, Object>>> getRecentOtherContest() {
-        return homeService.getRecentOtherContest();
+        return CommonResult.successResponse(homeManager.getRecentOtherContest());
     }
 
 
@@ -93,7 +93,7 @@ public class HomeController {
     @GetMapping("/get-common-announcement")
     public CommonResult<IPage<AnnouncementVO>> getCommonAnnouncement(@RequestParam(value = "limit", required = false) Integer limit,
                                                                      @RequestParam(value = "currentPage", required = false) Integer currentPage) {
-        return homeService.getCommonAnnouncement(limit, currentPage);
+        return CommonResult.successResponse(homeManager.getCommonAnnouncement(limit, currentPage));
     }
 
     /**
@@ -105,7 +105,7 @@ public class HomeController {
      */
     @GetMapping("/get-website-config")
     public CommonResult<Map<Object, Object>> getWebConfig() {
-        return homeService.getWebConfig();
+        return CommonResult.successResponse(homeManager.getWebConfig());
     }
 
 
@@ -118,7 +118,7 @@ public class HomeController {
      */
     @GetMapping("/get-recent-updated-problem")
     public CommonResult<List<RecentUpdatedProblemVO>> getRecentUpdatedProblemList() {
-        return homeService.getRecentUpdatedProblemList();
+        return CommonResult.successResponse(homeManager.getRecentUpdatedProblemList());
     }
 
     /**
@@ -131,6 +131,6 @@ public class HomeController {
     @GetMapping("/get-last-week-submission-statistics")
     public CommonResult<SubmissionStatisticsVO> getLastWeekSubmissionStatistics(
             @RequestParam(value = "forceRefresh", defaultValue = "false") Boolean forceRefresh) {
-        return homeService.getLastWeekSubmissionStatistics(forceRefresh);
+        return CommonResult.successResponse(homeManager.getLastWeekSubmissionStatistics(forceRefresh));
     }
 }

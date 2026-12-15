@@ -14,6 +14,7 @@ export const m = {
   Dashboard: 'Dashboard',
   General: 'General',
   User_Admin: 'Admin User',
+  User_Class_School: 'Class (school)',
   Auth_Admin: 'Auth Admin',
   Announcement_Admin: 'Announcement',
   System_Config: 'System Config',

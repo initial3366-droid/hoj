@@ -3,7 +3,7 @@
 <mapper namespace="top.hcode.hoj.mapper.AnnouncementMapper">
 
     <select id="getAnnouncementList" resultMap="map_AnnouncementVo" useCache="true">
-        SELECT a.*,u.username FROM user_info u,announcement a  where a.uid = u.uuid
+        SELECT a.*,u.username,u.realname AS author_real_name FROM user_info u,announcement a  where a.uid = u.uuid
         and (SELECT COUNT(*) FROM contest_announcement ca WHERE ca.aid=a.id) = 0 and a.gid is null
         <if test="notAdmin">
             and a.status = 0
@@ -12,7 +12,7 @@
     </select>
 
     <select id="getContestAnnouncement"  resultMap="map_AnnouncementVo">
-        SELECT a.*,u.username FROM user_info u,announcement a,contest_announcement ca
+        SELECT a.*,u.username,u.realname AS author_real_name FROM user_info u,announcement a,contest_announcement ca
         where a.uid = u.uuid and ca.cid =#{cid} and ca.aid = a.id
         <if test="notAdmin">
             and a.status = 0
@@ -26,6 +26,7 @@
         <result column="content" property="content"></result>
         <result column="uid" property="uid"></result>
         <result column="username" property="username"></result>
+        <result column="author_real_name" property="authorRealName"/>
         <result column="status" property="status"></result>
         <result column="gmt_create" property="gmtCreate"></result>
         <result column="gmt_modified" property="gmtModified"></result>

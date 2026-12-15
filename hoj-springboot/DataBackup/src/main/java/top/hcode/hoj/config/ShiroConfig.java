@@ -19,7 +19,8 @@ import top.hcode.hoj.shiro.ShiroCacheManager;
 import top.hcode.hoj.shiro.ShiroConstant;
 import top.hcode.hoj.utils.RedisUtils;
 
-import javax.servlet.Filter;
+import jakarta.servlet.Filter;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -68,6 +69,14 @@ public class ShiroConfig {
         filterMap.put("/**", "jwt"); // 主要通过注解方式校验权限
         chainDefinition.addPathDefinitions(filterMap);
         return chainDefinition;
+    }
+
+    // The JWT filter needs the subject bound by Shiro. Do not also install it as a servlet filter.
+    @Bean
+    public FilterRegistrationBean<JwtFilter> jwtRegistration(JwtFilter filter) {
+        FilterRegistrationBean<JwtFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean("shiroFilterFactoryBean")

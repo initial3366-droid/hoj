@@ -2,7 +2,7 @@ package top.hcode.hoj.pojo.dto;
 
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * @Author: Himit_ZH
@@ -19,6 +19,8 @@ public class AdminEditUserDTO {
     private String uid;
 
     private String realname;
+
+    private String school;
 
     private String email;
 

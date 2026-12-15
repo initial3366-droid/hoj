@@ -1,5 +1,6 @@
 package top.hcode.hoj.judge.self;
 
+import top.hcode.hoj.JudgeTrace;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -46,20 +47,26 @@ public class JudgeReceiver extends AbstractReceiver {
         // 优先处理比赛的提交任务
         // 其次处理普通提交的提交任务
         // 最后处理在线调试的任务
-        handleWaitingTask(Constants.Queue.CONTEST_JUDGE_WAITING.getName(),
+        String[] queues = {Constants.Queue.CONTEST_JUDGE_WAITING.getName(),
                 Constants.Queue.GENERAL_JUDGE_WAITING.getName(),
-                Constants.Queue.TEST_JUDGE_WAITING.getName());
+                Constants.Queue.TEST_JUDGE_WAITING.getName()};
+        // One non-blocking pop per queue per pass. Avoid recursion on large backlogs.
+        boolean found;
+        do {
+            found = false;
+            for (String queue : queues) {
+                String message = getTaskByRedis(queue);
+                if (message != null) {
+                    found = true;
+                    handleJudgeMsg(message, queue);
+                }
+            }
+        } while (found);
     }
-
 
     @Override
     public String getTaskByRedis(String queue) {
-        long size = redisUtils.lGetListSize(queue);
-        if (size > 0) {
-            return (String) redisUtils.lrPop(queue);
-        } else {
-            return null;
-        }
+        return (String) redisUtils.rightPopNow(queue);
     }
 
     @Override
@@ -70,10 +77,15 @@ public class JudgeReceiver extends AbstractReceiver {
         } else {
             JSONObject task = JSONUtil.parseObj(taskStr);
             Long judgeId = task.getLong("judgeId");
+            String trace = JudgeTrace.id(task.getStr("traceId"));
+            Long queuedAt = task.getLong("queuedAt");
+            JudgeTrace.event(trace, judgeId, "queue", queuedAt == null ? -1 : System.currentTimeMillis() - queuedAt,
+                    Constants.Queue.CONTEST_JUDGE_WAITING.getName().equals(queueName) ? "contest" : "general");
             Judge judge = judgeEntityService.getById(judgeId);
             if (judge != null) {
                 // 调度评测时发现该评测任务被取消，则结束评测
                 if (Objects.equals(judge.getStatus(), Constants.Judge.STATUS_CANCELLED.getStatus())) {
+                    JudgeTrace.event(trace, judgeId, "skip", 0, "cancelled");
                     if (judge.getCid() != 0) {
                         UpdateWrapper<ContestRecord> updateWrapper = new UpdateWrapper<>();
                         // 取消评测，不罚时也不算得分
@@ -84,16 +96,17 @@ public class JudgeReceiver extends AbstractReceiver {
                 } else {
                     String token = task.getStr("token");
                     // 调用判题服务
-                    dispatcher.dispatch(Constants.TaskType.JUDGE, new ToJudgeDTO()
+                    dispatcher.defaultJudge(new ToJudgeDTO()
                             .setJudge(judge)
                             .setToken(token)
-                            .setRemoteJudgeProblem(null));
+                            .setRemoteJudgeProblem(null), Constants.TaskType.JUDGE.getPath(), trace);
                 }
+            } else {
+                JudgeTrace.event(trace, judgeId, "skip", 0, "missing");
             }
 
         }
-        // 接着处理任务
-        processWaitingTask();
+
     }
 
 }

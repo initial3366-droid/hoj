@@ -1,6 +1,9 @@
 package top.hcode.hoj.controller;
 
 
+import top.hcode.hoj.contract.JudgeProtocol;
+import org.springframework.http.ResponseEntity;
+import top.hcode.hoj.JudgeTrace;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -17,6 +20,7 @@ import top.hcode.hoj.pojo.entity.judge.Judge;
 import top.hcode.hoj.pojo.dto.ToJudgeDTO;
 import top.hcode.hoj.service.JudgeService;
 
+import org.slf4j.MDC;
 import java.util.HashMap;
 import java.util.Objects;
 
@@ -47,8 +51,27 @@ public class JudgeController {
         return CommonResult.successResponse(judgeServerEntityService.getJudgeServerInfo(), "运行正常");
     }
 
+    @PostMapping(JudgeProtocol.PATH)
+    public ResponseEntity<JudgeProtocol.Result> evaluate(@RequestBody JudgeProtocol.Request request,
+            @RequestHeader(JudgeProtocol.TOKEN) String token, @RequestHeader(JudgeTrace.HEADER) String trace) {
+        if (StringUtils.isEmpty(judgeToken) || "no_judge_token".equals(judgeToken) || !judgeToken.equals(token)) {
+            return ResponseEntity.status(403).build();
+        }
+        if (request.submitId <= 0 || request.problemId <= 0 || request.code == null || request.language == null
+                || request.leaseId == null || !request.leaseId.matches("[a-f0-9]{32}")) {
+            return ResponseEntity.badRequest().build();
+        }
+        try (MDC.MDCCloseable ignored = MDC.putCloseable(JudgeTrace.KEY, JudgeTrace.id(trace))) {
+            long start = System.nanoTime();
+            JudgeProtocol.Result result = judgeService.evaluate(request);
+            JudgeTrace.stage(request.submitId, "server", start, result.status);
+            return ResponseEntity.ok(result);
+        }
+    }
+
     @PostMapping(value = "/judge")
-    public CommonResult<Void> submitProblemJudge(@RequestBody ToJudgeDTO toJudgeDTO) {
+    public CommonResult<Void> submitProblemJudge(@RequestBody ToJudgeDTO toJudgeDTO,
+            @RequestHeader(value = JudgeTrace.HEADER, required = false) String trace) {
 
         if (!Objects.equals(toJudgeDTO.getToken(), judgeToken)) {
             return CommonResult.errorResponse("对不起！您使用的判题服务调用凭证不正确！访问受限！", ResultStatus.ACCESS_DENIED);
@@ -60,7 +83,22 @@ public class JudgeController {
             return CommonResult.errorResponse("调用参数错误！请检查您的调用参数！");
         }
 
-        judgeService.judge(judge);
+        String previous = MDC.get(JudgeTrace.KEY);
+        MDC.put(JudgeTrace.KEY, JudgeTrace.id(trace));
+        long start = System.nanoTime();
+        try {
+            judgeService.judge(judge);
+            JudgeTrace.stage(judge.getSubmitId(), "server", start, "ok");
+        } catch (RuntimeException e) {
+            JudgeTrace.stage(judge.getSubmitId(), "server", start, e.getClass().getSimpleName());
+            throw e;
+        } finally {
+            if (previous == null) {
+                MDC.remove(JudgeTrace.KEY);
+            } else {
+                MDC.put(JudgeTrace.KEY, previous);
+            }
+        }
 
         return CommonResult.successResponse("判题机评测完成！");
     }

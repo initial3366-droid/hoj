@@ -160,7 +160,7 @@ public class Constants {
 
         RUN_WORKPLACE_DIR("/judge/run"),
 
-        TEST_CASE_DIR("/judge/test_case"),
+        TEST_CASE_DIR(System.getenv().getOrDefault("HOJ_TEST_CASE_DIR", "/judge/test_case")),
 
         SPJ_WORKPLACE_DIR("/judge/spj"),
 

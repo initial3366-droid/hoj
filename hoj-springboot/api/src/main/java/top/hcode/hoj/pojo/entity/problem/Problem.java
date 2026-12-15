@@ -90,19 +90,19 @@ public class Problem implements Serializable {
     private Boolean codeShare;
 
     @ApiModelProperty(value = "特判程序或交互程序的代码")
-    @TableField(value="spj_code",updateStrategy = FieldStrategy.IGNORED)
+    @TableField(value="spj_code",updateStrategy = FieldStrategy.ALWAYS)
     private String spjCode;
 
     @ApiModelProperty(value = "特判程序或交互程序的语言")
-    @TableField(value="spj_language",updateStrategy = FieldStrategy.IGNORED)
+    @TableField(value="spj_language",updateStrategy = FieldStrategy.ALWAYS)
     private String spjLanguage;
 
     @ApiModelProperty(value = "特判程序或交互程序的额外文件 json key:name value:content")
-    @TableField(value="user_extra_file",updateStrategy = FieldStrategy.IGNORED)
+    @TableField(value="user_extra_file",updateStrategy = FieldStrategy.ALWAYS)
     private String userExtraFile;
 
     @ApiModelProperty(value = "特判程序或交互程序的额外文件 json key:name value:content")
-    @TableField(value="judge_extra_file",updateStrategy = FieldStrategy.IGNORED)
+    @TableField(value="judge_extra_file",updateStrategy = FieldStrategy.ALWAYS)
     private String judgeExtraFile;
 
     @ApiModelProperty(value = "是否默认去除用户代码的每行末尾空白符")

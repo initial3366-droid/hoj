@@ -11,6 +11,8 @@ import vxeZhTW from 'vxe-table/lib/locale/lang/zh-TW'
 import vxeJaJP from 'vxe-table/lib/locale/lang/ja-JP'
 import vxeKoKR from 'vxe-table/lib/locale/lang/en-US'
 import storage from '@/common/storage'
+import teamAwards from './teamAwards'
+import contestRoster from './contestRoster'
 Vue.use(VueI18n)
 
 const languages = [
@@ -26,7 +28,7 @@ const messages = {}
 for (let lang of languages) {
   let locale = lang.value
   let m = require(`./oj/${locale}`).m
-  Object.assign(m, require(`./admin/${locale}`).m)
+  Object.assign(m, require(`./admin/${locale}`).m, teamAwards[locale], contestRoster[locale] || contestRoster['en-US'])
   let ui = Object.assign(lang.vxe, lang.el)
   messages[locale] = Object.assign({m: m}, ui);
 }

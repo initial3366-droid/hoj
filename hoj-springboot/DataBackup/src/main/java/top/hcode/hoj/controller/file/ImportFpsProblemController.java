@@ -1,6 +1,9 @@
 package top.hcode.hoj.controller.file;
 
 
+import org.springframework.beans.factory.annotation.Autowired;
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.file.ImportFpsProblemManager;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.springframework.stereotype.Controller;
@@ -10,9 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import top.hcode.hoj.common.result.CommonResult;
-import top.hcode.hoj.service.file.ImportFpsProblemService;
 
-import javax.annotation.Resource;
 
 /**
  * @Author: Himit_ZH
@@ -24,8 +25,8 @@ import javax.annotation.Resource;
 public class ImportFpsProblemController {
 
 
-    @Resource
-    private ImportFpsProblemService importFpsProblemService;
+    @Autowired
+    private ImportFpsProblemManager importFpsProblemManager;
 
     /**
      * @param file
@@ -39,7 +40,7 @@ public class ImportFpsProblemController {
     @ResponseBody
     @PostMapping("/import-fps-problem")
     public CommonResult<Void> importFPSProblem(@RequestParam("file") MultipartFile file) {
-        return importFpsProblemService.importFPSProblem(file);
+        return ApiCall.execute(() -> importFpsProblemManager.importFPSProblem(file));
     }
 
 

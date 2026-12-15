@@ -1,10 +1,9 @@
 package top.hcode.hoj.advice;
 
 
-import com.google.protobuf.ServiceException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.exceptions.PersistenceException;
-import org.apache.shiro.ShiroException;
+import org.apache.shiro.lang.ShiroException;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.UnauthenticatedException;
@@ -29,12 +28,12 @@ import top.hcode.hoj.common.result.ResultStatus;
 import top.hcode.hoj.dao.user.UserRoleEntityService;
 import top.hcode.hoj.exception.AccessException;
 
-import javax.mail.MessagingException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.ConstraintViolation;
-import javax.validation.ConstraintViolationException;
-import javax.validation.ValidationException;
+import jakarta.mail.MessagingException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ValidationException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -230,15 +229,6 @@ public class GlobalExceptionAdvice {
         return CommonResult.errorResponse("Server Error! Please try Again later!", ResultStatus.SYSTEM_ERROR);
     }
 
-    /**
-     * 500 - Internal Server Error 业务逻辑异常
-     */
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    @ExceptionHandler(ServiceException.class)
-    public CommonResult<Void> handleServiceException(ServiceException e) {
-        log.error("业务逻辑异常-------------->{}", getMessage(e));
-        return CommonResult.errorResponse("Server Error! Please try Again later!", ResultStatus.SYSTEM_ERROR);
-    }
 
     /**
      * 500 - Internal Server Error 操作数据库出现异常:名称重复，外键关联

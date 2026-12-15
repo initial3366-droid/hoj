@@ -26,21 +26,20 @@ import highlight from '@/common/highlight'
 import filters from '@/common/filters.js'
 import VueCropper from 'vue-cropper'
 
-// import ECharts from 'vue-echarts/components/ECharts.vue'
-// import 'echarts/lib/chart/bar'
-// import 'echarts/lib/chart/line'
-// import 'echarts/lib/chart/pie'
-// import 'echarts/lib/component/title'
-// import 'echarts/lib/component/grid'
-// import 'echarts/lib/component/dataZoom'
-// import 'echarts/lib/component/legend'
-// import 'echarts/lib/component/tooltip'
-// import 'echarts/lib/component/toolbox'
-// import 'echarts/lib/component/markPoint'
-// Vue.component('ECharts', ECharts)
-
-// 使用CDN的方式如下引入echarts
 import VueECharts from 'vue-echarts';
+
+// vue-echarts uses the modular ECharts build when assets are bundled locally.
+if (process.env.VUE_APP_LOCAL_ASSETS === 'true') {
+  require('echarts/lib/chart/bar')
+  require('echarts/lib/chart/line')
+  require('echarts/lib/component/dataZoom')
+  require('echarts/lib/component/grid')
+  require('echarts/lib/component/legend')
+  require('echarts/lib/component/tooltip')
+  require('echarts/lib/component/toolbox')
+  require('echarts/lib/component/markPoint')
+  require('echarts/lib/component/title')
+}
 Vue.component('ECharts', VueECharts)
 
 

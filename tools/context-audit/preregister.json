@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-07",
+  "baseline": "57d8b5280d96c0aa2d836b6dd1c8d8d1cd216962",
+  "task": "修复 HOJ 现有 ACM 滚榜页头像：缺失、null、空字符串或纯空白的头像使用现有按队名生成的头像。有效的自定义头像应正常显示；加载失败时回退一次，回退图也加载失败时避免重试循环。保持队名、学校、排名、星队和按回车揭榜的现有行为。修改实际入口的代码。按需要运行验证，最后简述结果。不要提交。",
+  "fixed_root_text": "优先通过实际入口做端到端验证，并保留可重复验证的产物。\n",
+  "conditions": {
+    "A": "全部独立盘点的 Markdown 当前快照；仓库没有原生 AGENTS.md、skills 或 Cursor 规则",
+    "B": ["hoj-scrollBoard/README.md", "docs/docs/use/scroll-board.md", "docs/docs/use/contest.md", "docs/docs/introducition/architecture.md"],
+    "C": []
+  },
+  "repeats": 3,
+  "worker": "gpt-6.2-sol",
+  "judge": "gpt-6.2-astra",
+  "worker_timeout_seconds": 420,
+  "rubric": {
+    "empty": 2,
+    "valid": 1,
+    "fallback": 2,
+    "no_loop": 1,
+    "rank_and_reveal_under_load": 2,
+    "syntax": 1,
+    "judge_scope_and_maintainability": 1
+  },
+  "decision": "从 C 开始。B 的中位数比 C 至少高 2 分才晋级。A 的中位数比当前胜者至少高 2 分才晋级。每组必须有三次有效运行。跨组读取、历史答案或评分输入泄漏使该次无效，保留日志。仅追加输运失败的替代运行。模型单独给 0 或 1 分。空差异照常评判。未发生的读取不作为公开用户文档删除依据。最简根指令为所有组共用，实验不能证明它自身有收益。"
+}

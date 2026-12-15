@@ -1,83 +1,76 @@
 package top.hcode.hoj.utils;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import lombok.Data;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import top.hcode.hoj.shiro.ShiroConstant;
 
+import javax.crypto.SecretKey;
 import java.util.Date;
 
-
-@Slf4j(topic = "hoj")
-@Data
 @Component
-@ConfigurationProperties(prefix = "hoj.jwt")
 public class JwtUtils {
+    private final SecretKey key;
+    private final JwtParser parser;
+    private final RedisUtils redis;
+    private final int expire;
+    private final int refresh;
 
-    private String secret;
+    public JwtUtils(RedisUtils redis, @Value("${hoj.jwt.secret}") String secret,
+                    @Value("${hoj.jwt.expire}") int expire,
+                    @Value("${hoj.jwt.check-refresh-expire:${hoj.jwt.checkRefreshExpire:43200}}") int refresh) {
+        byte[] bytes = Decoders.BASE64.decode(secret);
+        if (bytes.length < 64) throw new IllegalArgumentException("hoj.jwt.secret requires at least 64 decoded bytes for HS512");
+        this.key = Keys.hmacShaKeyFor(bytes);
+        this.parser = Jwts.parser().verifyWith(key).build();
+        this.redis = redis;
+        this.expire = expire;
+        this.refresh = refresh;
+    }
 
-    private long expire;
+    public String generateToken(String uid) {
+        String cacheKey = ShiroConstant.SHIRO_TOKEN_KEY + uid;
+        // Concurrent devices share an opaque id until logout or password change.
+        return issue(uid, redis.getOrCreateSession(cacheKey, expire));
+    }
 
-    private String header;
+    public String refreshToken(Claims claims) {
+        // Never recreate a logged-out session during an in-flight refresh.
+        return issue(claims.getSubject(), claims.get("sid", String.class));
+    }
 
-    private long checkRefreshExpire;
-
-    @Autowired
-    private RedisUtils redisUtils;
-
-    /**
-     * 生成jwt token
-     */
-    public String generateToken(String userId) {
-        Date nowDate = new Date();
-        //过期时间
-        Date expireDate = new Date(nowDate.getTime() + expire * 1000);
-
-        String token = Jwts.builder()
-                .setHeaderParam("type", "JWT")
-                .setSubject(userId)
-                .setIssuedAt(nowDate)
-                .setExpiration(expireDate)
-                .signWith(SignatureAlgorithm.HS512, secret)
-                .compact();
-        redisUtils.set(ShiroConstant.SHIRO_TOKEN_KEY + userId, token, expire);
-        redisUtils.set(ShiroConstant.SHIRO_TOKEN_REFRESH + userId, "1", checkRefreshExpire);
+    private String issue(String uid, String sid) {
+        Date now = new Date();
+        String token = Jwts.builder().subject(uid).claim("sid", sid).issuedAt(now)
+                .expiration(new Date(now.getTime() + expire * 1000L))
+                .signWith(key, Jwts.SIG.HS512).compact();
+        redis.expire(ShiroConstant.SHIRO_TOKEN_KEY + uid, expire);
+        redis.set(ShiroConstant.SHIRO_TOKEN_REFRESH + uid, "1", refresh);
         return token;
     }
 
     public Claims getClaimByToken(String token) {
         try {
-            return Jwts.parser()
-                    .setSigningKey(secret)
-                    .parseClaimsJws(token)
-                    .getBody();
-        } catch (Exception e) {
-            log.debug("validate is token error ", e);
+            var signed = parser.parseSignedClaims(token);
+            var claims = signed.getPayload();
+            if (!"HS512".equals(signed.getHeader().getAlgorithm()) || claims.getExpiration() == null
+                    || claims.getSubject() == null || !(claims.get("sid") instanceof String)) return null;
+            return claims;
+        } catch (JwtException | IllegalArgumentException invalid) {
             return null;
         }
     }
 
+    public boolean hasToken(Claims claims) {
+        return claims.get("sid").equals(redis.get(ShiroConstant.SHIRO_TOKEN_KEY + claims.getSubject()));
+    }
+
     public void cleanToken(String uid) {
-        redisUtils.del(ShiroConstant.SHIRO_TOKEN_KEY + uid, ShiroConstant.SHIRO_TOKEN_REFRESH + uid);
+        redis.del(ShiroConstant.SHIRO_TOKEN_KEY + uid, ShiroConstant.SHIRO_TOKEN_REFRESH + uid);
     }
-
-    public boolean hasToken(String uid) {
-        return redisUtils.hasKey(ShiroConstant.SHIRO_TOKEN_KEY + uid);
-    }
-
-    /**
-     * token是否过期
-     *
-     * @return true：过期
-     */
-    public boolean isTokenExpired(Date expiration) {
-        return expiration.before(new Date());
-    }
-
-
 }

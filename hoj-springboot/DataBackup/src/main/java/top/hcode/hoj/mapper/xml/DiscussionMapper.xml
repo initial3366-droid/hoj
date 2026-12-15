@@ -12,6 +12,7 @@
         <result column="pid" property="pid"></result>
         <result column="uid" property="uid"></result>
         <result column="author" property="author"></result>
+        <result column="author_real_name" property="authorRealName"/>
         <result column="avatar" property="avatar"></result>
         <result column="title_name" property="titleName"></result>
         <result column="title_color" property="titleColor"></result>
@@ -29,7 +30,7 @@
 
     <!-- 主查询  -->
     <select id="getDiscussion" resultMap="map_DiscussionVo" resultType="top.hcode.hoj.pojo.vo.DiscussionVO">
-        SELECT d.*,c.id as category_id,c.name as category_name,u.title_name,u.title_color,
+        SELECT d.*,c.id as category_id,c.name as category_name,u.title_name,u.title_color,u.realname AS author_real_name,
         (SELECT 1 FROM discussion_like dl WHERE dl.uid = #{uid} AND dl.did = #{did} LIMIT 1) as has_like
         FROM discussion d,category c,user_info u
         <where>

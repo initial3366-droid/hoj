@@ -36,7 +36,7 @@
             <span class="span-row">{{ $t('m.Length') }}:
               {{ submissionLengthFormat(submission.length) }}</span>
             <span class="span-row">{{ $t('m.Language') }}: {{ submission.language }}</span>
-            <span class="span-row">{{ $t('m.Author') }}: {{ submission.username }}</span>
+            <span class="span-row">{{ $t('m.Author') }}: {{ submission.authorRealName | authorName }}</span>
           </div>
         </template>
       </el-alert>
@@ -464,7 +464,7 @@ export default {
           if (this.$route.params.problemID && data.submission.cid != 0) {
             data.submission.displayPid = this.$route.params.problemID;
           }
-          this.submission = data.submission;
+          this.submission = { ...data.submission, authorRealName: data.authorRealName };
           this.tableData = [data.submission];
           if (data.submission.cid != 0) {
             // 比赛的提交不可分享

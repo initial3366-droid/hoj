@@ -1,6 +1,6 @@
 <template>
   <div>
-    <component :is="currentView"></component>
+    <component v-if="currentView" :is="currentView"></component>
   </div>
 </template>
 
@@ -9,28 +9,23 @@ import { mapGetters } from 'vuex';
 import { RULE_TYPE } from '@/common/constants';
 const ACMContestRank = () => import('./ACMContestRank.vue');
 const OIContestRank = () => import('./OIContestRank.vue');
-const NullComponent = {
-  name: 'null-component',
-  template: '<div></div>',
-};
 
 export default {
   name: 'contest-rank',
   components: {
     ACMContestRank,
     OIContestRank,
-    NullComponent,
   },
   beforeCreate() {
     if (this.$store.state.contest.contestProblems.length === 0) {
-      this.$store.dispatch('getContestProblems');
+      this.$store.dispatch('getContestProblems').catch(() => {});
     }
   },
   computed: {
     ...mapGetters(['contestRuleType']),
     currentView() {
-      if (this.contestRuleType === null) {
-        return 'NullComponent';
+      if (this.contestRuleType == null) {
+        return null;
       }
       return this.contestRuleType === RULE_TYPE.ACM
         ? 'ACMContestRank'

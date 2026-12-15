@@ -1,6 +1,8 @@
 package top.hcode.hoj.controller.oj;
 
 
+import top.hcode.hoj.common.result.ApiCall;
+import top.hcode.hoj.manager.oj.ContestAdminManager;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +11,6 @@ import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.pojo.dto.CheckACDTO;
 import top.hcode.hoj.pojo.entity.contest.ContestPrint;
 import top.hcode.hoj.pojo.entity.contest.ContestRecord;
-import top.hcode.hoj.service.oj.ContestAdminService;
 
 /**
  * @Author: Himit_ZH
@@ -21,7 +22,7 @@ import top.hcode.hoj.service.oj.ContestAdminService;
 public class ContestAdminController {
 
     @Autowired
-    private ContestAdminService contestAdminService;
+    private ContestAdminManager contestAdminManager;
 
     /**
      * @MethodName getContestACInfo
@@ -35,8 +36,7 @@ public class ContestAdminController {
     public CommonResult<IPage<ContestRecord>> getContestACInfo(@RequestParam("cid") Long cid,
                                                                @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                                @RequestParam(value = "limit", required = false) Integer limit) {
-
-        return contestAdminService.getContestACInfo(cid, currentPage, limit);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestAdminManager.getContestACInfo(cid, currentPage, limit)));
     }
 
 
@@ -50,8 +50,7 @@ public class ContestAdminController {
     @PutMapping("/check-contest-ac-info")
     @RequiresAuthentication
     public CommonResult<Void> checkContestACInfo(@RequestBody CheckACDTO checkACDto) {
-
-        return contestAdminService.checkContestACInfo(checkACDto);
+        return ApiCall.execute(() -> contestAdminManager.checkContestACInfo(checkACDto));
     }
 
 
@@ -60,8 +59,7 @@ public class ContestAdminController {
     public CommonResult<IPage<ContestPrint>> getContestPrint(@RequestParam("cid") Long cid,
                                                              @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                              @RequestParam(value = "limit", required = false) Integer limit) {
-
-        return contestAdminService.getContestPrint(cid, currentPage, limit);
+        return ApiCall.invoke(() -> CommonResult.successResponse(contestAdminManager.getContestPrint(cid, currentPage, limit)));
     }
 
     /**
@@ -76,8 +74,7 @@ public class ContestAdminController {
     @RequiresAuthentication
     public CommonResult<Void> checkContestPrintStatus(@RequestParam("id") Long id,
                                                       @RequestParam("cid") Long cid) {
-
-        return contestAdminService.checkContestPrintStatus(id, cid);
+        return ApiCall.execute(() -> contestAdminManager.checkContestPrintStatus(id, cid));
     }
 
 }

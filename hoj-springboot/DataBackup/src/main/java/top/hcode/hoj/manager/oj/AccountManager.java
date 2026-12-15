@@ -4,7 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Validator;
 import cn.hutool.core.util.RandomUtil;
-import cn.hutool.crypto.SecureUtil;
+import top.hcode.hoj.utils.AccountPasswords;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.apache.shiro.SecurityUtils;
@@ -43,6 +43,9 @@ import java.util.stream.Collectors;
  */
 @Component
 public class AccountManager {
+
+    @Autowired
+    private AccountPasswords passwords;
 
     @Autowired
     private RedisUtils redisUtils;
@@ -269,12 +272,14 @@ public class AccountManager {
                 .eq("uuid", userRolesVo.getUid());
         UserInfo userInfo = userInfoEntityService.getOne(userInfoQueryWrapper, false);
         // 与当前登录用户的密码进行比较判断
-        if (userInfo.getPassword().equals(SecureUtil.md5(oldPassword))) { // 如果相同，则进行修改密码操作
+        if (passwords.matches(oldPassword, userInfo.getPassword())) { // 如果相同，则进行修改密码操作
             UpdateWrapper<UserInfo> updateWrapper = new UpdateWrapper<>();
-            updateWrapper.set("password", SecureUtil.md5(newPassword))// 数据库用户密码全部用md5加密
+            updateWrapper.set("password", passwords.replace(newPassword, userInfo.getPassword()))
+                    .eq("password", userInfo.getPassword())
                     .eq("uuid", userRolesVo.getUid());
             boolean isOk = userInfoEntityService.update(updateWrapper);
             if (isOk) {
+                userRoleEntityService.deleteCache(userRolesVo.getUid(), true);
                 resp.setCode(200);
                 resp.setMsg("修改密码成功！您将于5秒钟后退出进行重新登录操作！");
                 // 清空记录
@@ -418,7 +423,7 @@ public class AccountManager {
         }
 
         // 与当前登录用户的密码进行比较判断
-        if (userInfo.getPassword().equals(SecureUtil.md5(password))) { // 如果相同，则进行修改操作
+        if (passwords.matches(password, userInfo.getPassword())) { // 如果相同，则进行修改操作
             UpdateWrapper<UserInfo> updateWrapper = new UpdateWrapper<>();
             updateWrapper.set("email", newEmail)
                     .eq("uuid", userRolesVo.getUid());

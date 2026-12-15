@@ -3,6 +3,7 @@ package top.hcode.hoj.config;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -26,11 +27,24 @@ public class RedisConfig {
         template.setConnectionFactory(factory);
 
         // Json序列化配置
-        Jackson2JsonRedisSerializer jackson2JsonRedisSerializer = new Jackson2JsonRedisSerializer(Object.class);
         ObjectMapper om = new ObjectMapper();
         om.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        om.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);
-        jackson2JsonRedisSerializer.setObjectMapper(om);
+        BasicPolymorphicTypeValidator types = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("top.hcode.hoj.pojo.")
+                .allowIfSubType("top.hcode.hoj.shiro.")
+                .allowIfSubType("org.apache.shiro.authz.")
+                .allowIfSubType("com.baomidou.mybatisplus.extension.plugins.pagination.")
+                // ACM submissionInfo stores ACTime as a Long in a Map<String, Object>.
+                .allowIfSubType(Long.class)
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.sql.")
+                .allowIfSubType("java.math.")
+                .allowIfSubType("cn.hutool.json.")
+                .allowIfSubType("cn.hutool.core.date.")
+                .build();
+        om.activateDefaultTyping(types, ObjectMapper.DefaultTyping.NON_FINAL);
+        Jackson2JsonRedisSerializer<Object> jackson2JsonRedisSerializer =
+                new Jackson2JsonRedisSerializer<>(om, Object.class);
         // String 的序列化
         StringRedisSerializer stringRedisSerializer = new StringRedisSerializer();
 

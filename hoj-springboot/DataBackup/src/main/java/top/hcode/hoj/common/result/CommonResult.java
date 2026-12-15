@@ -1,5 +1,7 @@
 package top.hcode.hoj.common.result;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 @Data
@@ -10,6 +12,15 @@ public class CommonResult<T> {
     private final T data;   // 返回的数据
 
     private final String msg;    // 自定义信息
+
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    public CommonResult(@JsonProperty("status") Integer status,
+                        @JsonProperty("data") T data,
+                        @JsonProperty("msg") String msg) {
+        this.status = status;
+        this.data = data;
+        this.msg = msg;
+    }
 
 
     /**

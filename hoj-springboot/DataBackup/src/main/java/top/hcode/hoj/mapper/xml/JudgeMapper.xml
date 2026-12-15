@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="top.hcode.hoj.mapper.JudgeMapper">
-    <select id="getCommonJudgeList" resultType="top.hcode.hoj.pojo.vo.JudgeVO" useCache="true">
-        select j.submit_id,j.submit_time,j.display_pid,j.username,j.uid,j.pid,j.status,j.share,
-            j.time,j.memory,j.score,j.oi_rank_score,j.length,j.language,j.cid,j.cpid,j.judger,j.is_manual
-            from judge j
+    <sql id="publicJudgeFilters">
             <where>
                 j.cid = 0 AND j.cpid = 0
                 <if test="username!='' and username!=null">
@@ -31,12 +28,24 @@
                     </if>
                 </if>
             </where>
+    </sql>
+
+    <select id="countCommonJudges" resultType="long">
+        SELECT COUNT(*) FROM judge j
+        <include refid="publicJudgeFilters"/>
+    </select>
+
+    <select id="getCommonJudgeList" resultType="top.hcode.hoj.pojo.vo.JudgeVO" useCache="true">
+        select COALESCE((SELECT p.title FROM problem p WHERE p.id=j.pid), '') AS title,j.submit_id,j.submit_time,j.display_pid,j.username,u.realname AS author_real_name,j.uid,j.pid,j.status,j.share,
+            j.time,j.memory,j.score,j.oi_rank_score,j.length,j.language,j.cid,j.cpid,j.judger,j.is_manual
+            from judge j LEFT JOIN user_info u ON u.uuid = j.uid
+            <include refid="publicJudgeFilters"/>
         order by j.submit_time DESC,j.submit_id DESC
     </select>
 
 
     <select id="getContestJudgeList" resultType="top.hcode.hoj.pojo.vo.JudgeVO" useCache="true">
-        select j.submit_id,j.submit_time,j.uid,j.username,cp.display_id,cp.display_title as title,
+        select j.submit_id,j.submit_time,j.uid,j.username,u.realname AS author_real_name,cp.display_id,cp.display_title as title,
         j.status,j.share,j.time,j.memory,j.score,j.length,j.language,j.cid,j.cpid,j.judger,j.is_manual
         from judge j right join
         (
@@ -54,6 +63,7 @@
             </where>
         ) cp
         on j.pid = cp.pid AND j.cid = cp.cid
+        LEFT JOIN user_info u ON u.uuid = j.uid
         <where>
             <if test="cid!=null">
                 AND j.cid = #{cid}
@@ -86,7 +96,7 @@
     </select>
 
     <select id="getTodayJudgeNum" resultType="int">
-        SELECT count(*) FROM judge WHERE DATE(gmt_create) = CURDATE();
+        SELECT count(*) FROM judge WHERE gmt_create >= CURDATE() AND gmt_create &lt; CURDATE() + INTERVAL 1 DAY;
     </select>
 
     <select id="getContestProblemCount" resultType="top.hcode.hoj.pojo.vo.ProblemCountVO">
