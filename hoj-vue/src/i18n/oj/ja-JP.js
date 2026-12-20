@@ -30,6 +30,7 @@ export const m = {
   Heuristic_Info: '問題情報',
   Heuristic_Distribute: '均等に配点',
   Heuristic_Dates: '終了日時を開始日時より後に設定してください',
+  Heuristic_Average_Error: '各サブタスクのテストケースの平均配点は整数にしてください。',
   Heuristic_Score_Error: 'テストケースの配点合計を総得点と一致させてください',
   Heuristic_Weight_Error: '重みは非負整数で、少なくとも一つは正にしてください',
   Heuristic_Weight: '重み',

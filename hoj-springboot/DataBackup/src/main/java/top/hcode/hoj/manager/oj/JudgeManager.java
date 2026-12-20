@@ -738,8 +738,9 @@ public class JudgeManager {
                 subTaskJudgeCaseVo.setSubtaskDetailList(entry.getValue());
                 subTaskJudgeCaseVo.setAc(acCount);
                 subTaskJudgeCaseVo.setTotal(entry.getValue().size());
-                BigDecimal score = sumScore.divide(BigDecimal.valueOf(entry.getValue().size()),
-                        precise ? 4 : 0, RoundingMode.HALF_UP);
+                BigDecimal score = precise
+                        ? JudgeCase.heuristicAverage(sumScore, entry.getValue().size(), !hasNotACJudgeCase)
+                        : sumScore.divide(BigDecimal.valueOf(entry.getValue().size()), 0, RoundingMode.HALF_UP);
                 subTaskJudgeCaseVo.setScore(score);
                 if (hasNotACJudgeCase) {
                     if (score.signum() == 0){

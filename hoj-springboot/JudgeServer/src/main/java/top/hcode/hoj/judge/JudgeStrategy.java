@@ -365,7 +365,7 @@ public class JudgeStrategy {
     // Keep full precision until the final sum. Default mode uses relative weights.
     private BigDecimal scoreHeuristic(List<JSONObject> results, List<JudgeCase> cases, int total, String mode) {
         BigDecimal sum = BigDecimal.ZERO;
-        Map<Integer, List<BigDecimal>> groups = new HashMap<>();
+        Map<Integer, List<JudgeCase>> groups = new HashMap<>();
         boolean weighted = Constants.JudgeCaseMode.DEFAULT.getMode().equals(mode);
         long weight = weighted ? results.stream().mapToLong(r -> r.getInt("score", 0)).sum() : 0;
         if (weighted && weight <= 0) throw new IllegalStateException("Heuristic weights must sum to a positive value");
@@ -376,8 +376,8 @@ public class JudgeStrategy {
             if (Constants.Judge.STATUS_ACCEPTED.getStatus().equals(row.getStatus())) {
                 fraction = BigDecimal.ONE;
             } else if (Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus().equals(row.getStatus())) {
-                double value = result.getDouble("percentage", 0.0);
-                if (Double.isFinite(value)) fraction = BigDecimal.valueOf(Math.max(0, Math.min(1, value)));
+                fraction = result.getBigDecimal("percentage", BigDecimal.ZERO)
+                        .max(BigDecimal.ZERO).min(BigDecimal.ONE);
             }
             BigDecimal earned = fraction.multiply(BigDecimal.valueOf(result.getInt("score", 0)));
             if (weighted) {
@@ -385,7 +385,7 @@ public class JudgeStrategy {
                 earned = earned.multiply(BigDecimal.valueOf(total))
                         .divide(BigDecimal.valueOf(weight), 4, RoundingMode.HALF_UP);
             } else {
-                groups.computeIfAbsent(row.getGroupNum(), k -> new ArrayList<>()).add(earned);
+                groups.computeIfAbsent(row.getGroupNum(), k -> new ArrayList<>()).add(row);
             }
             row.setHeuristicScore(earned.setScale(4, RoundingMode.HALF_UP));
             row.setScore(row.getHeuristicScore().intValue());
@@ -394,12 +394,13 @@ public class JudgeStrategy {
             return sum.multiply(BigDecimal.valueOf(total))
                     .divide(BigDecimal.valueOf(weight), 4, RoundingMode.HALF_UP);
         }
-        for (List<BigDecimal> group : groups.values()) {
+        for (List<JudgeCase> group : groups.values()) {
             if (Constants.JudgeCaseMode.SUBTASK_LOWEST.getMode().equals(mode)) {
-                sum = sum.add(Collections.min(group));
+                sum = sum.add(group.stream().map(JudgeCase::getHeuristicScore).min(BigDecimal::compareTo).orElseThrow());
             } else {
-                sum = sum.add(group.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
-                        .divide(BigDecimal.valueOf(group.size()), 4, RoundingMode.HALF_UP));
+                BigDecimal points = group.stream().map(JudgeCase::getHeuristicScore).reduce(BigDecimal.ZERO, BigDecimal::add);
+                boolean allAccepted = group.stream().allMatch(c -> Constants.Judge.STATUS_ACCEPTED.getStatus().equals(c.getStatus()));
+                sum = sum.add(JudgeCase.heuristicAverage(points, group.size(), allAccepted));
             }
         }
         return sum.min(BigDecimal.valueOf(total)).setScale(4, RoundingMode.HALF_UP);
@@ -493,6 +494,15 @@ public class JudgeStrategy {
 
         // 如果该题为ACM类型的题目，多个测试点全部正确则AC，否则取第一个错误的测试点的状态
         // 如果该题为OI类型的题目, 若多个测试点全部正确则AC，若全部错误则取第一个错误测试点状态，否则为部分正确
+        if (heuristic) {
+            for (JSONObject error : errorTestCaseList) {
+                if (Constants.Judge.STATUS_SYSTEM_ERROR.getStatus().equals(error.getInt("status"))) {
+                    result.put("code", Constants.Judge.STATUS_SYSTEM_ERROR.getStatus());
+                    result.put("errMsg", error.getStr("errMsg", "Judge system error"));
+                    return result;
+                }
+            }
+        }
         if (precise != null) {
             result.put("heuristicScore", precise);
             result.put("score", precise.intValue());

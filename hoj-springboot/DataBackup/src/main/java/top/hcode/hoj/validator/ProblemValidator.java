@@ -10,6 +10,7 @@ import top.hcode.hoj.pojo.entity.problem.ProblemCase;
 import top.hcode.hoj.utils.Constants;
 
 import jakarta.annotation.Resource;
+import java.util.stream.Collectors;
 
 /**
  * @Author Himit_ZH
@@ -78,10 +79,16 @@ public class ProblemValidator {
         }
     }
 
+    public static void requireContestProblem(Problem problem) throws StatusFailException {
+        if (problem == null || Boolean.TRUE.equals(problem.getIsHeuristic())) {
+            throw new StatusFailException("题目不存在或为启发式评测题目，无法加入比赛！");
+        }
+    }
+
     public void validateHeuristic(ProblemDTO dto) throws StatusFailException {
         Problem problem = dto.getProblem();
         if (!Boolean.TRUE.equals(problem.getIsHeuristic())) return;
-        if (Constants.ProblemType.getProblemType(problem.getType()) != Constants.ProblemType.OI
+        if (Integer.valueOf(3).equals(problem.getAuth()) || Constants.ProblemType.getProblemType(problem.getType()) != Constants.ProblemType.OI
                 || Constants.JudgeMode.DEFAULT.getMode().equals(problem.getJudgeMode())
                 || Boolean.TRUE.equals(problem.getIsRemote()) || Boolean.TRUE.equals(problem.getIsGroup())) {
             throw new StatusFailException("启发式评测仅支持本地 OI 特判或交互题！");
@@ -115,6 +122,13 @@ public class ProblemValidator {
         }
         if (total == 0 || total > Integer.MAX_VALUE) {
             throw new StatusFailException("测试点分数之和必须为正且不能超过 2147483647！");
+        }
+        if (Constants.JudgeCaseMode.SUBTASK_AVERAGE.getMode().equals(problem.getJudgeCaseMode())) {
+            var groups = dto.getSamples().stream().collect(Collectors.groupingBy(ProblemCase::getGroupNum,
+                    Collectors.summarizingInt(ProblemCase::getScore)));
+            if (groups.values().stream().anyMatch(group -> group.getSum() % group.getCount() != 0)) {
+                throw new StatusFailException("启发式子任务的平均满分必须为整数，请调整组内测试点分数！");
+            }
         }
         int score = ProblemEntityService.calProblemTotalScore(problem.getJudgeCaseMode(), dto.getSamples());
         if (problem.getIoScore() == null || problem.getIoScore() <= 0) {

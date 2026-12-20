@@ -98,6 +98,7 @@ public class GroupContestProblemManager {
     public Map<Object, Object> addProblem(ProblemDTO problemDto) throws StatusNotFoundException, StatusForbiddenException, StatusFailException {
 
         problemValidator.validateGroupProblem(problemDto.getProblem());
+        ProblemValidator.requireContestProblem(problemDto.getProblem());
 
         AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();
 
@@ -222,6 +223,7 @@ public class GroupContestProblemManager {
             throw new StatusForbiddenException("对不起，您无权限操作！");
         }
 
+        ProblemValidator.requireContestProblem(problemEntityService.getById(contestProblem.getPid()));
         boolean isOk = contestProblemEntityService.saveOrUpdate(contestProblem);
         if (isOk) {
             contestProblemEntityService.syncContestRecord(contestProblem.getPid(), contestProblem.getCid(), contestProblem.getDisplayId());
@@ -278,7 +280,8 @@ public class GroupContestProblemManager {
 
         Problem problem = problemEntityService.getById(pid);
 
-        if (problem == null || problem.getAuth() != 1 || problem.getIsGroup()) {
+        ProblemValidator.requireContestProblem(problem);
+        if (problem.getAuth() != 1 || problem.getIsGroup()) {
             throw new StatusNotFoundException("该题目不存在或已被隐藏！");
         }
 
@@ -360,10 +363,7 @@ public class GroupContestProblemManager {
         problemQueryWrapper.eq("problem_id", problemId).eq("gid", gid);
 
         Problem problem = problemEntityService.getOne(problemQueryWrapper);
-
-        if (problem == null) {
-            throw new StatusNotFoundException("该题目不存在或不是团队题目！");
-        }
+        ProblemValidator.requireContestProblem(problem);
 
         QueryWrapper<ContestProblem> contestProblemQueryWrapper = new QueryWrapper<>();
         contestProblemQueryWrapper.eq("cid", cid)

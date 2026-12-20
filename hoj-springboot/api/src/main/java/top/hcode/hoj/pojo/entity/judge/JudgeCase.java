@@ -13,6 +13,7 @@ import lombok.experimental.Accessors;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.io.Serializable;
 import java.util.Date;
 
@@ -58,6 +59,13 @@ public class JudgeCase implements Serializable {
 
     @JsonIgnore
     private BigDecimal heuristicScore;
+
+    // Average the persisted points so the submission and its detail use identical inputs.
+    // Legacy problems may have a fractional group maximum rounded to an integer at creation.
+    public static BigDecimal heuristicAverage(BigDecimal sum, int count, boolean allAccepted) {
+        return sum.divide(BigDecimal.valueOf(count), allAccepted ? 0 : 4, RoundingMode.HALF_UP)
+                .setScale(4);
+    }
 
     @JsonGetter("score")
     public Number displayScore() {

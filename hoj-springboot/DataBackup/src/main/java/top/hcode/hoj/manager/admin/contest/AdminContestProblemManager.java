@@ -30,6 +30,8 @@ import top.hcode.hoj.shiro.AccountProfile;
 import top.hcode.hoj.utils.Constants;
 
 import java.io.File;
+import top.hcode.hoj.validator.ProblemValidator;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -79,7 +81,7 @@ public class AdminContestProblemManager {
         QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
 
         if (problemType != null) { // 必备条件 隐藏的不可取来做比赛题目
-            problemQueryWrapper.eq("is_group", false)
+            problemQueryWrapper.eq("is_group", false).eq("is_heuristic", false)
                     // vj题目不限制赛制
                     .and(wrapper -> wrapper.eq("type", problemType)
                             .or().eq("is_remote", true))
@@ -205,6 +207,7 @@ public class AdminContestProblemManager {
             throw new StatusFailException("该题目的Problem ID已存在，请更换！");
         }
         // 设置为比赛题目
+        ProblemValidator.requireContestProblem(problemDto.getProblem());
         problemDto.getProblem().setAuth(3);
         boolean isOk = problemEntityService.adminAddProblem(problemDto);
         if (isOk) { // 添加成功
@@ -235,6 +238,8 @@ public class AdminContestProblemManager {
             throw new StatusFailException("当前的Problem ID 已被使用，请重新更换新的！");
         }
 
+        ProblemValidator.requireContestProblem(problemDto.getProblem());
+        ProblemValidator.requireContestProblem(problemEntityService.getById(problemDto.getProblem().getId()));
         // 记录修改题目的用户
         problemDto.getProblem().setModifiedUser(userRolesVo.getUsername());
 
@@ -255,6 +260,7 @@ public class AdminContestProblemManager {
     }
 
     public ContestProblem setContestProblem(ContestProblem contestProblem) throws StatusFailException {
+        ProblemValidator.requireContestProblem(problemEntityService.getById(contestProblem.getPid()));
         boolean isOk = contestProblemEntityService.saveOrUpdate(contestProblem);
         if (isOk) {
             contestProblemEntityService.syncContestRecord(contestProblem.getPid(), contestProblem.getCid(), contestProblem.getDisplayId());
@@ -287,6 +293,7 @@ public class AdminContestProblemManager {
 
         // 比赛中题目显示默认为原标题
         Problem problem = problemEntityService.getById(pid);
+        ProblemValidator.requireContestProblem(problem);
         String displayName = problem.getTitle();
 
         // 修改成比赛题目
@@ -340,6 +347,7 @@ public class AdminContestProblemManager {
 
 
         // 比赛中题目显示默认为原标题
+        ProblemValidator.requireContestProblem(problem);
         String displayName = problem.getTitle();
 
         // 修改成比赛题目

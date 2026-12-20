@@ -30,6 +30,7 @@ export const m = {
   Heuristic_Info: 'Problem statement',
   Heuristic_Distribute: 'Distribute points evenly',
   Heuristic_Dates: 'Set a start time and a later end time',
+  Heuristic_Average_Error: 'The average of the case points in each subtask must be an integer.',
   Heuristic_Score_Error: 'Test case points must match the total score',
   Heuristic_Weight_Error: 'Use nonnegative integer weights with at least one positive weight',
   Heuristic_Weight: 'Weight',

@@ -1275,6 +1275,9 @@ export default {
         const heuristic = this.$route.path.startsWith('/admin/heuristic/');
         this.problem = {
           ...this.reProblem,
+          examples: [],
+          testCaseScore: [],
+          contestProblem: {},
           isHeuristic: heuristic,
           ...(heuristic ? {
             heuristicIntro: "", heuristicStartTime: null, heuristicEndTime: null,
@@ -1610,6 +1613,10 @@ export default {
         if (this.weighted && this.scoringGroups.length &&
             (this.caseTotal <= 0 || this.scoringGroups.some(([sample]) => !Number.isInteger(sample.score) || sample.score < 0))) {
           return myMessage.error(this.$t("m.Heuristic_Weight_Error"));
+        }
+        if (this.problem.judgeCaseMode === JUDGE_CASE_MODE.SUBTASK_AVERAGE &&
+            this.scoringGroups.some(group => group.reduce((sum, row) => sum + Number(row.score), 0) % group.length !== 0)) {
+          return myMessage.error(this.$t("m.Heuristic_Average_Error"));
         }
         if (!ioScore || (!this.weighted && this.scoringGroups.length && this.caseTotal !== ioScore)) {
           return myMessage.error(this.$t("m.Heuristic_Score_Error"));

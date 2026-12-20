@@ -35,6 +35,8 @@ import top.hcode.hoj.validator.TrainingValidator;
 
 import jakarta.annotation.Resource;
 import java.util.Objects;
+import java.util.Date;
+import java.time.temporal.ChronoUnit;
 
 /**
  * @Author: Himit_ZH
@@ -165,7 +167,9 @@ public class BeforeDispatchInitManager {
             throw new StatusForbiddenException("错误！当前题目已不存在，不可提交！");
         }
 
-        validateHeuristicTime(problem, judge);
+        if (Boolean.TRUE.equals(problem.getIsHeuristic())) {
+            throw new StatusForbiddenException("启发式评测题目不支持比赛提交！");
+        }
         if (problem.getAuth() == 2) {
             throw new StatusForbiddenException("错误！当前题目已被隐藏，不可提交！");
         }
@@ -255,6 +259,8 @@ public class BeforeDispatchInitManager {
 
     private void validateHeuristicTime(Problem problem, Judge judge) throws StatusForbiddenException {
         if (!Boolean.TRUE.equals(problem.getIsHeuristic())) return;
+        // judge.submit_time and both schedule fields are DATETIME(0). Avoid JDBC rounding up.
+        judge.setSubmitTime(Date.from(judge.getSubmitTime().toInstant().truncatedTo(ChronoUnit.SECONDS)));
         if (problem.getHeuristicStartTime() != null && judge.getSubmitTime().before(problem.getHeuristicStartTime())) {
             throw new StatusForbiddenException("启发式评测尚未开始，暂不能提交！");
         }

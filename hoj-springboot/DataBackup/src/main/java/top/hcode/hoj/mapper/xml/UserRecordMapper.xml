@@ -37,8 +37,9 @@
             ui.title_name,ui.title_color
             , (
                 SELECT COUNT(DISTINCT pid)
-                FROM user_acproblem
-                WHERE uid = ui.uuid
+                FROM user_acproblem acp
+                WHERE acp.uid = ui.uuid
+                  AND NOT EXISTS (SELECT 1 FROM problem p WHERE p.id=acp.pid AND p.is_heuristic=1)
             ) AS ac
             , (
                 SELECT COUNT(uid)

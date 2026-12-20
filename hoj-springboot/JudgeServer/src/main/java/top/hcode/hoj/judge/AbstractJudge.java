@@ -14,6 +14,7 @@ import top.hcode.hoj.util.Constants;
 import top.hcode.hoj.util.JudgeUtils;
 
 import java.io.File;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -133,6 +134,22 @@ public abstract class AbstractJudge {
         return JudgeUtils.translateCommandline(command);
     }
 
+    // Keep the actual decimal digits from the checker through the scoring step.
+    protected static void setPercentage(JSONObject result, String text) {
+        try {
+            BigDecimal percent = new BigDecimal(text == null ? "" : text.trim());
+            if (percent.signum() < 0 || percent.compareTo(BigDecimal.valueOf(100)) > 0) {
+                result.set("code", SPJ_ERROR);
+            } else if (percent.compareTo(BigDecimal.valueOf(100)) == 0) {
+                result.set("code", SPJ_AC);
+            } else {
+                result.set("code", SPJ_PC).set("percentage", percent.movePointLeft(2));
+            }
+        } catch (NumberFormatException | ArithmeticException invalid) {
+            result.set("code", SPJ_ERROR);
+        }
+    }
+
     protected JSONObject parseTestLibErr(String msg) {
 
         JSONObject res = new JSONObject(2);
@@ -149,24 +166,9 @@ public abstract class AbstractJudge {
         } else if (output.startsWith("partially correct ")) {
             res.set("errMsg", output.split("partially correct ")[1]);
             String numStr = ReUtil.get("partially correct \\(([\\s\\S]*?)\\) ", output, 1);
-            double percentage = 0.0;
-            if (!StringUtils.isEmpty(numStr)) {
-                percentage = Integer.parseInt(numStr) * 1.0 / 100;
-            }
-            res.set("percentage", percentage);
-            res.set("code", SPJ_PC);
+            setPercentage(res, numStr);
         } else if (output.startsWith("points ")) {
-            res.set("code", SPJ_PC);
-            String numStr = output.split("points ")[1].split(" ")[0];
-            double percentage = 0.0;
-            if (!StringUtils.isEmpty(numStr)) {
-                percentage = Double.parseDouble(numStr) / 100;
-            }
-            if (percentage == 1) {
-                res.set("code", SPJ_AC);
-            } else {
-                res.set("percentage", percentage);
-            }
+            setPercentage(res, output.substring("points ".length()).trim().split("\\s+", 2)[0]);
             String tmp = output.split("points ")[1];
             res.set("errMsg", tmp.substring(0, Math.min(1024, tmp.length())));
         } else if (output.startsWith("FAIL ")) {

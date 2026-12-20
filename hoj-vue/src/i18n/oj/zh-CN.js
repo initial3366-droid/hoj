@@ -30,6 +30,7 @@ export const m = {
   Heuristic_Info: '题目信息',
   Heuristic_Distribute: '平均分配分数',
   Heuristic_Dates: '请设置起止时间，结束时间须晚于开始时间',
+  Heuristic_Average_Error: '每个子任务的平均满分必须是整数，请调整组内测试点分数',
   Heuristic_Score_Error: '请检查总分，测试数据的计分结果须与总分一致',
   Heuristic_Weight_Error: '权重须为非负整数，且至少有一个大于零',
   Heuristic_Weight: '权重',

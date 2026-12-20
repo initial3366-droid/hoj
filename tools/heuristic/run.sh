@@ -15,12 +15,20 @@ cleanup() {
 trap cleanup EXIT
 python3 - <<'PY'
 import socket
-for port in (29306, 29379, 29688):
+import os
+ports = [29306, 29379, 29688]
+if os.getenv('HEURISTIC_SANDBOX') == '1':
+    ports.extend([29505, 29088])
+for port in ports:
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('127.0.0.1', port))
 PY
 bash tools/upgrade/build-web.sh "$WORK/site" > "$WORK/evidence/build.log"
+if [[ "${HEURISTIC_SANDBOX:-0}" == 1 ]]; then
+  # The judge writes locally and the sandbox reads the same files via its read-only bind mount.
+  export HOJ_HEURISTIC_E2E=0 HOJ_JUDGE_WORK_DIR="$WORK/cases/.judge"
+fi
 source tools/upgrade/infra.sh
 db hoj -e 'ALTER TABLE problem DROP COLUMN is_heuristic, DROP COLUMN heuristic_intro, DROP COLUMN heuristic_start_time, DROP COLUMN heuristic_end_time'
 db hoj -e 'ALTER TABLE judge DROP COLUMN heuristic_score; ALTER TABLE judge_case DROP COLUMN heuristic_score'

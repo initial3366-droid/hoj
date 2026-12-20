@@ -897,6 +897,7 @@ export default {
       result: {
         status: 9,
       },
+      problemRequest: 0,
       problemData: {
         problem: {
           difficulty: 0,
@@ -1263,6 +1264,8 @@ export default {
       }
     },
     init() {
+      const request = ++this.problemRequest;
+      const stale = () => this._isDestroyed || request !== this.problemRequest;
       clearInterval(this.heuristicClock);
       if(this.$route.name === "ContestFullProblemDetails"){
         this.$store.dispatch('getContest');
@@ -1286,6 +1289,7 @@ export default {
       this.loading = true;
       api[func](this.problemID, this.contestID, this.groupID, true).then(
         (res) => {
+          if (stale()) return;
           let result = res.data.data;
           if (result.problem.isHeuristic && !this.contestID) {
             const { heuristicStartTime, heuristicEndTime, problemId } = result.problem;
@@ -1300,6 +1304,7 @@ export default {
               const deadline = Date.now() + (new Date(heuristicEndTime).getTime() - result.serverTime);
               clearInterval(this.heuristicClock);
               this.heuristicClock = setInterval(() => {
+                if (stale()) return;
                 if (Date.now() >= deadline) {
                   clearInterval(this.heuristicClock);
                   this.$router.replace("/heuristic/" + encodeURIComponent(problemId));
@@ -1333,6 +1338,7 @@ export default {
                 true
               )
               .then((res) => {
+                if (stale()) return;
                 let statusMap = res.data.data;
                 if (statusMap[result.problem.id].status != -10) {
                   this.submissionExists = true;
@@ -1369,6 +1375,7 @@ export default {
           });
         },
         (err) => {
+          if (stale()) return;
           this.submitDisabled = true;
           this.loading = false;
         }
@@ -1762,6 +1769,7 @@ export default {
       });
     },
     beforeLeaveDo(cid){
+      this.problemRequest++;
       clearInterval(this.heuristicClock);
       clearInterval(this.refreshStatus);
       storage.set(
@@ -1863,6 +1871,9 @@ export default {
         return "public";
       }
     },
+  },
+  beforeDestroy() {
+    clearInterval(this.heuristicClock);
   },
   beforeRouteLeave(to, from, next) {
     this.beforeLeaveDo(from.params.contestID)

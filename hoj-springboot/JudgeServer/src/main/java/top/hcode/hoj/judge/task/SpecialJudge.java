@@ -2,7 +2,6 @@ package top.hcode.hoj.judge.task;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.file.FileWriter;
-import cn.hutool.core.util.NumberUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import org.springframework.stereotype.Component;
@@ -103,7 +102,7 @@ public class SpecialJudge extends AbstractJudge {
                     result.set("status", Constants.Judge.STATUS_PRESENTATION_ERROR.getStatus());
                 } else if (code == SPJ_PC) {
                     result.set("status", Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus());
-                    result.set("percentage", spjResult.getDouble("percentage"));
+                    result.set("percentage", spjResult.getBigDecimal("percentage"));
                 } else {
                     result.set("status", Constants.Judge.STATUS_SYSTEM_ERROR.getStatus());
                 }
@@ -193,16 +192,7 @@ public class SpecialJudge extends AbstractJudge {
             if (exitCode == SPJ_WA || exitCode == SPJ_ERROR || exitCode == SPJ_AC || exitCode == SPJ_PE) {
                 result.set("code", exitCode);
             } else if (exitCode == SPJ_PC) {
-                result.set("code", exitCode);
-                if (NumberUtil.isNumber(spjStdOut)) {
-                    double percentage = 0.0;
-                    percentage = Double.parseDouble(spjStdOut) / 100;
-                    if (percentage == 1) {
-                        result.set("code", SPJ_AC);
-                    } else {
-                        result.set("percentage", percentage);
-                    }
-                }
+                setPercentage(result, spjStdOut);
             } else {
                 if (!StringUtils.isEmpty(spjErrOut)) {
                     // 适配testlib.h 根据错误信息前缀判断

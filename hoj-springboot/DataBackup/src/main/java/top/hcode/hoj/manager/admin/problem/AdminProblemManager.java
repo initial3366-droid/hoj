@@ -18,6 +18,8 @@ import top.hcode.hoj.common.exception.StatusForbiddenException;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.crawler.problem.ProblemStrategy;
 import top.hcode.hoj.dao.judge.JudgeEntityService;
+import top.hcode.hoj.dao.contest.ContestProblemEntityService;
+import top.hcode.hoj.pojo.entity.contest.ContestProblem;
 import top.hcode.hoj.dao.problem.ProblemCaseEntityService;
 import top.hcode.hoj.dao.problem.ProblemEntityService;
 import top.hcode.hoj.judge.Dispatcher;
@@ -61,6 +63,9 @@ public class AdminProblemManager {
 
     @Resource
     private ProblemValidator problemValidator;
+
+    @Resource
+    private ContestProblemEntityService contestProblemEntityService;
 
     @Autowired
     private RemoteProblemManager remoteProblemManager;
@@ -157,6 +162,10 @@ public class AdminProblemManager {
     public void updateProblem(ProblemDTO problemDto) throws StatusForbiddenException, StatusFailException {
 
         problemValidator.validateProblemUpdate(problemDto.getProblem());
+        if (Boolean.TRUE.equals(problemDto.getProblem().getIsHeuristic()) && contestProblemEntityService.lambdaQuery()
+                .eq(ContestProblem::getPid, problemDto.getProblem().getId()).exists()) {
+            throw new StatusFailException("已加入比赛的题目不能改为启发式评测题目！");
+        }
         problemValidator.validateHeuristic(problemDto);
 
         // 获取当前登录的用户

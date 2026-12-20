@@ -158,13 +158,13 @@ public class Constants {
 
     public enum JudgeDir {
 
-        RUN_WORKPLACE_DIR("/judge/run"),
+        RUN_WORKPLACE_DIR(System.getenv().getOrDefault("HOJ_JUDGE_WORK_DIR", "/judge") + "/run"),
 
         TEST_CASE_DIR(System.getenv().getOrDefault("HOJ_TEST_CASE_DIR", "/judge/test_case")),
 
-        SPJ_WORKPLACE_DIR("/judge/spj"),
+        SPJ_WORKPLACE_DIR(System.getenv().getOrDefault("HOJ_JUDGE_WORK_DIR", "/judge") + "/spj"),
 
-        INTERACTIVE_WORKPLACE_DIR("/judge/interactive"),
+        INTERACTIVE_WORKPLACE_DIR(System.getenv().getOrDefault("HOJ_JUDGE_WORK_DIR", "/judge") + "/interactive"),
 
         TMPFS_DIR("/w");
 

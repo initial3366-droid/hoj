@@ -1,6 +1,5 @@
 package top.hcode.hoj.judge.task;
 
-import cn.hutool.core.util.NumberUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import org.springframework.stereotype.Component;
@@ -99,7 +98,7 @@ public class InteractiveJudge extends AbstractJudge {
                 result.set("status", Constants.Judge.STATUS_PRESENTATION_ERROR.getStatus());
             } else if (code == SPJ_PC) {
                 result.set("status", Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus());
-                result.set("percentage", interactiveCheckRes.getDouble("percentage"));
+                result.set("percentage", interactiveCheckRes.getBigDecimal("percentage"));
             } else {
                 result.set("status", Constants.Judge.STATUS_SYSTEM_ERROR.getStatus());
             }
@@ -149,17 +148,7 @@ public class InteractiveJudge extends AbstractJudge {
             if (exitCode == SPJ_WA || exitCode == SPJ_ERROR || exitCode == SPJ_AC || exitCode == SPJ_PE) {
                 result.set("code", exitCode);
             } else if (exitCode == SPJ_PC) {
-                result.set("code", exitCode);
-                String stdout = interactiveSandBoxRes.getStdout();
-                if (NumberUtil.isNumber(stdout)) {
-                    double percentage = 0.0;
-                    percentage = Double.parseDouble(stdout) / 100;
-                    if (percentage == 1) {
-                        result.set("code", SPJ_AC);
-                    } else {
-                        result.set("percentage", percentage);
-                    }
-                }
+                setPercentage(result, interactiveSandBoxRes.getStdout());
             } else {
                 if (!StringUtils.isEmpty(interactiveSandBoxRes.getStderr())) {
                     // 适配testlib.h 根据错误信息前缀判断

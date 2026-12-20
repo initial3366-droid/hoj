@@ -50,7 +50,7 @@ for name, title, visibility in [('H01', '校园助手的记忆', 1), ('H02', '�
 int main(int argc, char **argv) {
     int n, x;
     if (fscanf(fopen(argv[1],"r"),"%d",&n)!=1 || n<=0) return 1;
-    if (fscanf(fopen(argv[2],"r"),"%d",&x)!=1 || x<0 || x>n) return 1;
+    if (fscanf(fopen(argv[2],"r"),"%d",&x)!=1 || x<0 || x>n) return 102;
     if (x==n) return 0;
     printf("%.8f",100.0*x/n);
     return 99;
@@ -58,8 +58,13 @@ int main(int argc, char **argv) {
     body = dict(problem=problem, languages=languages, samples=[dict(input='100', output='100', score=100)],
                 isUploadTestCase=False, judgeMode='spj', tags=[dict(name='记忆优化', color='#287ac2', oj='ME')] if name == 'H01' else [], codeTemplates=[])
     if name == 'H02':
+        problem.update(isFileIO=True, ioReadFileName='fixture.in', ioWriteFileName='fixture.out')
         body['codeTemplates'] = [dict(lid=languages[0]['id'], code='template fixture', status=True)]
     if name == 'H01':
+        template = body
+        fractional = dict(body, problem=dict(problem, judgeCaseMode='subtask_average', ioScore=2),
+                          samples=[dict(groupNum=1, input=str(i), output=str(i), score=i) for i in (1, 2)])
+        assert requests.post(base+'/api/admin/problem', headers=headers, json=fractional, timeout=8).json()['status'] != 200
         for change in [dict(type=0), dict(heuristicIntro=' '), dict(heuristicEndTime=now-day),
                        dict(heuristicStartTime=None), dict(ioScore=0)]:
             invalid = dict(body, problem=dict(problem, **change))
@@ -72,6 +77,14 @@ listing = get('get-problem-list', heuristic=True)
 assert listing['total'] == 2 and all(r['heuristicEndTime'] and r['score'] == 100 for r in listing['records'])
 assert get('get-problem-list')['total'] == 2
 detail = get('get-problem-detail', problemId='H01')
+pid = detail['problem']['id']
+contest_api = base + '/api/admin/contest/'
+choices = requests.get(contest_api+'get-problem-list', params=dict(cid=902, problemType=1), headers=headers, timeout=8).json()
+assert all(not r.get('isHeuristic') for r in choices['data']['problemList']['records'])
+add = requests.post(contest_api+'add-problem-from-public', headers=headers,
+                    json=dict(pid=pid, cid=902, displayId='B'), timeout=8).json()
+assert add['status'] != 200 and sql(f"SELECT auth FROM problem WHERE id={pid}") == '1', add
+print('Contest isolation and integer group maxima verified')
 info = work / 'cases' / ('problem_' + str(detail['problem']['id'])) / 'info'
 assert json.loads(info.read_text())['mode'] == 'spj'
 assert detail['problem']['isHeuristic'] and not detail['problem'].get('spjCode')
@@ -91,8 +104,9 @@ if not sql("SELECT submit_id FROM judge LIMIT 1"):
             FROM problem p,user_info u WHERE p.problem_id='{pid}' AND u.uuid='{uid}'""")
 
 sql("UPDATE judge SET oi_rank_score=17 WHERE display_pid='H01' AND code='fixture'")
-ordinary = get('get-rank-list', type=1, searchUser='student')['records']
-assert ordinary and ordinary[0]['score'] == 0, ordinary
+sql("INSERT INTO user_acproblem(uid,pid,submit_id) SELECT uid,pid,submit_id FROM judge WHERE display_pid='H01' AND uid='1' AND status=0 AND cid=0 AND gid IS NULL LIMIT 1")
+ordinary = get('get-rank-list', type=1, searchUser='root')['records']
+assert ordinary and ordinary[0]['score'] == 0 and ordinary[0]['ac'] == 0, ordinary
 other = get('heuristic/scores', problemId='H02')['records']
 missing = requests.get(base + '/api/heuristic/scores', timeout=8)
 assert not missing.ok or not (missing.json().get('data') or {}).get('records')
@@ -127,6 +141,7 @@ submission = requests.post(base + '/api/submit-problem-judge',
               code='#include <stdio.h>\nint main(void){puts("83");return 0;}'), timeout=8).json()
 assert submission['status'] == 200, submission.get('msg')
 sid = int(submission['data']['submitId'])
+assert submission['data']['submitTime'] == get('get-submission-detail', submitId=sid)['submission']['submitTime']
 task = sql(f"SELECT state FROM judge_task WHERE submit_id={sid}")
 assert task
 cancel = requests.get(base + '/api/admin/judge/cancel-judge', headers=headers, params={'submitId':sid}, timeout=8).json()
@@ -309,6 +324,8 @@ with sync_playwright() as engine:
         preview.goto(base + '/heuristic/H02?tab=info')
         preview.locator('#pane-info .sample').first.wait_for()
         assert preview.locator('#tab-submit.is-disabled').count()
+        for name in ['fixture.in', 'fixture.out']:
+            assert name in preview.locator('#pane-info').inner_text()
         preview.screenshot(path=out / 'admin-preview.png')
         schedule(-2, -1)
         check_permissions()
@@ -321,6 +338,22 @@ with sync_playwright() as engine:
         preview.locator('#pane-info .sample').first.wait_for()
         assert preview.locator('#tab-submit.is-disabled').count()
         preview.close()
+        # A closed problem's delayed response must not hijack subsequent navigation.
+        pending = []
+        page.route('**/api/get-problem-detail?*', lambda route: pending.append(route))
+        page.goto(base + '/heuristic/H02/submit', wait_until='domcontentloaded')
+        for _ in range(60):
+            if pending: break
+            page.wait_for_timeout(100)
+        assert pending
+        page.locator('#header').get_by_text('启发式评测', exact=True).click()
+        page.wait_for_url(base+'/heuristic')
+        page.unroute('**/api/get-problem-detail?*')
+        for route in pending:
+            route.continue_()
+        page.wait_for_load_state('networkidle')
+        assert page.url == base+'/heuristic', page.url
+        page.screenshot(path=out/'left-editor.png')
         print('Admin preview verified before and after the event')
         schedule(-1, 1)
         page.goto(base + '/admin/login')
@@ -425,6 +458,15 @@ with sync_playwright() as engine:
             dialog.wait_for(state='hidden')
             assert source.input_value() == draft and page.url.endswith('/create')
             print(kind, 'draft preview, math and sample verified')
+        menu = page.locator('.vertical_menu')
+        create = menu.get_by_text('创建题目', exact=True).first
+        if not create.is_visible():
+            menu.get_by_text('题目管理', exact=True).click()
+        create.click()
+        page.wait_for_url('**/admin/problem/create')
+        page.wait_for_load_state('networkidle')
+        assert not any(el.input_value() in ('42', '84') for el in page.locator('.problem .accordion textarea').all())
+        print('Independent samples across creation pages verified')
         page.goto(base + '/contest/902/')
         page.locator('.contest-title', has_text='OI fixture').wait_for()
         page.locator('.sub-menu .el-tabs__item').nth(1).click()
@@ -453,3 +495,66 @@ assert sql(f"SELECT COUNT(*) FROM judge WHERE pid={hidden}") == '0'
 assert get('get-submission-list')['total'] == 1
 assert get('heuristic/scores',problemId='H01',allScores=True)['total'] == 4
 print('Disposable H03 deletion removed its submission and code, other feeds intact')
+
+if os.getenv('HEURISTIC_SANDBOX') == '1':
+    subprocess.Popen(['bash', 'tools/upgrade/start.sh', 'JudgeServer'], stdout=subprocess.DEVNULL)
+    for _ in range(90):
+        try:
+            if requests.get('http://127.0.0.1:29088/version', timeout=2).ok:
+                break
+        except requests.ConnectionError:
+            pass
+        time.sleep(1)
+    else:
+        raise RuntimeError('JudgeServer did not start')
+    evidence = []
+    def challenge(name, weights, mode='default'):
+        checker = """#include <stdio.h>
+int main(int argc,char **argv){
+    int i,x;
+    if(fscanf(fopen(argv[1],"r"),"%d",&i)!=1) return 103;
+    if(fscanf(fopen(argv[2],"r"),"%d",&x)!=1) return 102;
+    if(x==1){printf("75.00025");return 99;}
+    if(x==2 && i==2) return 103;
+    if(x==3){printf(i==1?"0.00004":"0.00005");return 99;}
+    return 0;
+}"""
+        body = dict(template, problem=dict(template['problem'], problemId=name, judgeCaseMode=mode,
+                    spjCode=checker, openCaseResult=True), tags=[],
+                    samples=[dict(input=str(i), output=str(i), score=w, groupNum=1)
+                             for i,w in enumerate(weights,1)])
+        res = requests.post(base+'/api/admin/problem', headers=headers, json=body, timeout=12).json()
+        assert res['status']==200, res
+
+    def check(name, value, status, score):
+        for _ in range(12):
+            response = requests.post(base+'/api/submit-problem-judge', headers=student_headers,
+                json=dict(pid=name, cid=0, language='C', isRemote=False,
+                          code=f'#include <stdio.h>\nint main(void){{puts("{value}");return 0;}}'), timeout=10).json()
+            if '频率' not in response.get('msg', ''):
+                break
+            time.sleep(1)
+        assert response['status']==200, response
+        sid = response['data']['submitId']
+        for _ in range(120):
+            result = get('get-submission-detail', submitId=sid)['submission']
+            if result['status'] not in (5,6,7,9): break
+            time.sleep(.5)
+        row = dict(problem=name, submitId=sid, status=result['status'], score=result.get('score'))
+        print('Sandbox', row, flush=True)
+        assert (row['status'],row['score']) == (status, score), result
+        ranked = get('heuristic/scores', problemId=name, allScores=True)['records']
+        assert any(r['submitId']==sid and r['score']==score for r in ranked) == (score is not None)
+        if name=='HAVG' and score is not None:
+            group = get('get-all-case-result', submitId=sid)['subTaskJudgeCaseVoList'][0]
+            assert group['score']==score, group
+            row['groupScore'] = group['score']
+        evidence.append(row)
+        (out/'sandbox.json').write_text(json.dumps(evidence, indent=2))
+    challenge('HDEC', [100])
+    challenge('HAVG', [100,100], 'subtask_average')
+    check('HDEC', 1, 8, 75.0003)
+    check('HAVG', 2, 4, None)
+    check('HAVG', 3, 8, 0.0001)
+    check('HAVG', 4, 0, 100)
+    check('H01', 101, -1, 0)

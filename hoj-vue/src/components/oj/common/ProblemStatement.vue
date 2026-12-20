@@ -8,6 +8,11 @@
         <i class="el-icon-cpu"></i> {{ $t('m.Memory_Limit') }} {{ problem.memoryLimit }} MB
       </el-col>
     </el-row>
+    <p v-if="problem.isFileIO" class="file-io">
+      <el-tag type="warning">{{ $t('m.File_IO') }}</el-tag>
+      {{ $t('m.Input_File') }} <code>{{ problem.ioReadFileName }}</code>
+      {{ $t('m.Output_File') }} <code>{{ problem.ioWriteFileName }}</code>
+    </p>
     <Markdown :content="problem.description" />
     <template v-for="field in ['input', 'output']">
       <div v-if="problem[field]" :key="field">

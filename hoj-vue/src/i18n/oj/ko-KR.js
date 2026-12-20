@@ -30,6 +30,7 @@ export const m = {
   Heuristic_Info: '문제 정보',
   Heuristic_Distribute: '점수 균등 배분',
   Heuristic_Dates: '종료 시간을 시작 시간 이후로 설정하세요',
+  Heuristic_Average_Error: '각 서브태스크의 테스트 케이스 배점 평균은 정수여야 합니다.',
   Heuristic_Score_Error: '테스트 케이스 배점의 합이 총점과 일치해야 합니다',
   Heuristic_Weight_Error: '가중치는 음이 아닌 정수이며 적어도 하나는 양수여야 합니다',
   Heuristic_Weight: '가중치',
