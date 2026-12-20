@@ -65,7 +65,20 @@ const ojRoutes = [
     meta: { title: 'Problem' }
   },
   {
+    path: '/heuristic',
+    name: 'heuristic',
+    component: () => import('@/views/oj/problem/Heuristic.vue'),
+    meta: { title: 'heuristic' }
+  },
+  {
+    path: '/heuristic/:problemID',
+    name: 'HeuristicDetails',
+    component: () => import('@/views/oj/problem/HeuristicDetails.vue'),
+    meta: { title: 'heuristic' }
+  },
+  {
     path: '/problem/:problemID',
+    alias: '/heuristic/:problemID/submit',
     name: 'ProblemDetails',
     component: Problem,
     meta: { title: 'Problem Details' }

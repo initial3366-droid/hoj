@@ -3,7 +3,10 @@ package top.hcode.hoj.validator;
 import cn.hutool.core.util.StrUtil;
 import org.springframework.stereotype.Component;
 import top.hcode.hoj.common.exception.StatusFailException;
+import top.hcode.hoj.dao.problem.ProblemEntityService;
+import top.hcode.hoj.pojo.dto.ProblemDTO;
 import top.hcode.hoj.pojo.entity.problem.Problem;
+import top.hcode.hoj.pojo.entity.problem.ProblemCase;
 import top.hcode.hoj.utils.Constants;
 
 import jakarta.annotation.Resource;
@@ -72,6 +75,53 @@ public class ProblemValidator {
                 throw new StatusFailException("题目的用例模式错误，OI类型的题目只能为默认模式(default)、" +
                         "子任务（最低得分）(subtask_lowest)、 子任务（平均得分）(subtask_average)！");
             }
+        }
+    }
+
+    public void validateHeuristic(ProblemDTO dto) throws StatusFailException {
+        Problem problem = dto.getProblem();
+        if (!Boolean.TRUE.equals(problem.getIsHeuristic())) return;
+        if (Constants.ProblemType.getProblemType(problem.getType()) != Constants.ProblemType.OI
+                || Constants.JudgeMode.DEFAULT.getMode().equals(problem.getJudgeMode())
+                || Boolean.TRUE.equals(problem.getIsRemote()) || Boolean.TRUE.equals(problem.getIsGroup())) {
+            throw new StatusFailException("启发式评测仅支持本地 OI 特判或交互题！");
+        }
+        if (!problem.getJudgeMode().equals(dto.getJudgeMode())
+                || StrUtil.isBlank(problem.getSpjCode()) || StrUtil.isBlank(problem.getSpjLanguage())) {
+            throw new StatusFailException("请检查启发式评测的判题模式、评分程序和语言！");
+        }
+        if (StrUtil.isBlank(problem.getTitle()) || StrUtil.isBlank(problem.getDescription())) {
+            throw new StatusFailException("请填写启发式评测的标题和题目描述！");
+        }
+        if (StrUtil.isBlank(problem.getHeuristicIntro())) {
+            throw new StatusFailException("请填写启发式评测的题目介绍！");
+        }
+        if (problem.getHeuristicStartTime() == null || problem.getHeuristicEndTime() == null
+                || !problem.getHeuristicStartTime().before(problem.getHeuristicEndTime())) {
+            throw new StatusFailException("请设置开始和结束时间，结束时间必须晚于开始时间！");
+        }
+        if (dto.getSamples() == null || dto.getSamples().isEmpty()) {
+            throw new StatusFailException("请提供启发式评测的测试数据！");
+        }
+        long total = 0;
+        for (ProblemCase sample : dto.getSamples()) {
+            if (sample == null || sample.getScore() == null || sample.getScore() < 0) {
+                throw new StatusFailException("每个测试点都需要设置非负分数！");
+            }
+            if (!"default".equals(problem.getJudgeCaseMode()) && sample.getGroupNum() == null) {
+                throw new StatusFailException("请为每个测试点设置子任务编号！");
+            }
+            total += sample.getScore();
+        }
+        if (total == 0 || total > Integer.MAX_VALUE) {
+            throw new StatusFailException("测试点分数之和必须为正且不能超过 2147483647！");
+        }
+        int score = ProblemEntityService.calProblemTotalScore(problem.getJudgeCaseMode(), dto.getSamples());
+        if (problem.getIoScore() == null || problem.getIoScore() <= 0) {
+            throw new StatusFailException("请设置大于零的总分！");
+        }
+        if (!"default".equals(problem.getJudgeCaseMode()) && score != problem.getIoScore()) {
+            throw new StatusFailException("总分必须为正整数，且与测试数据按当前计分模式计算的总分一致（" + score + "）！");
         }
     }
 

@@ -1,8 +1,11 @@
 <template>
   <div class="problem">
     <el-card>
-      <div slot="header">
-        <span class="panel-title home-title">{{ title }}</span>
+      <div slot="header" class="problem-heading">
+        <span class="panel-title home-title">{{ problem.isHeuristic ? $t('m.Heuristic') + ' · ' + title : title }}</span>
+        <el-button size="small" type="primary" plain icon="el-icon-view" @click="previewVisible = true">
+          {{ $t('m.Problem_Preview') }}
+        </el-button>
       </div>
       <el-form
         ref="form"
@@ -12,7 +15,7 @@
         label-width="70px"
       >
         <el-row :gutter="20">
-          <el-col :span="24">
+          <el-col :md="problem.isHeuristic ? 6 : 24" :xs="24">
             <el-form-item
               prop="problemId"
               :label="$t('m.Problem_Display_ID')"
@@ -26,9 +29,7 @@
               </el-input>
             </el-form-item>
           </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="24">
+          <el-col :md="problem.isHeuristic ? 18 : 24" :xs="24">
             <el-form-item
               prop="title"
               :label="$t('m.Title')"
@@ -41,6 +42,32 @@
             </el-form-item>
           </el-col>
         </el-row>
+
+        <template v-if="problem.isHeuristic">
+          <el-form-item prop="heuristicIntro" :label="$t('m.Heuristic_Intro')" required class="heuristic-intro">
+            <Editor :value.sync="problem.heuristicIntro" />
+          </el-form-item>
+          <el-row key="heuristic-schedule" :gutter="20" class="heuristic-schedule">
+            <el-col :md="9" :xs="24">
+              <el-form-item prop="heuristicStartTime" :label="$t('m.Contest_Start_Time')" required>
+                <el-date-picker v-model="problem.heuristicStartTime" type="datetime"
+                  :placeholder="$t('m.Contest_Start_Time')" />
+              </el-form-item>
+            </el-col>
+            <el-col :md="9" :xs="24">
+              <el-form-item prop="heuristicEndTime" :label="$t('m.Contest_End_Time')" required>
+                <el-date-picker v-model="problem.heuristicEndTime" type="datetime"
+                  :placeholder="$t('m.Contest_End_Time')" />
+              </el-form-item>
+            </el-col>
+            <el-col :md="6" :xs="24">
+              <el-form-item prop="ioScore" :label="$t('m.Total_Score')" required>
+                <el-input-number v-model="problem.ioScore" :min="1" :max="2147483647" :precision="0" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-divider content-position="left">{{ $t('m.Heuristic_Info') }}</el-divider>
+        </template>
 
         <el-row
           :gutter="20"
@@ -89,12 +116,13 @@
           </el-col>
         </el-row>
 
-        <el-row :gutter="20">
+        <el-row key="problem-limits" :gutter="20">
           <el-col
             :md="6"
             :xs="24"
           >
             <el-form-item
+              prop="timeLimit"
               :label="$t('m.Time_Limit') + '(ms)'"
               required
             >
@@ -111,6 +139,7 @@
             :xs="24"
           >
             <el-form-item
+              prop="memoryLimit"
               :label="$t('m.Memory_Limit') + '(mb)'"
               required
             >
@@ -127,6 +156,7 @@
             :xs="24"
           >
             <el-form-item
+              prop="stackLimit"
               :label="$t('m.Stack_Limit') + '(mb)'"
               required
             >
@@ -143,6 +173,7 @@
             :xs="24"
           >
             <el-form-item
+              prop="difficulty"
               :label="$t('m.Level')"
               required
             >
@@ -165,7 +196,7 @@
         <el-row :gutter="20">
           <el-col :span="24">
             <el-form-item
-              prop="input_description"
+              prop="input"
               :label="$t('m.Input')"
               required
             >
@@ -174,7 +205,7 @@
           </el-col>
           <el-col :span="24">
             <el-form-item
-              prop="output_description"
+              prop="output"
               :label="$t('m.Output')"
               required
             >
@@ -210,6 +241,7 @@
                   :value="2"
                 ></el-option>
                 <el-option
+                  v-if="!problem.isHeuristic"
                   :label="$t('m.Contest_Problem')"
                   :value="3"
                 ></el-option>
@@ -217,10 +249,7 @@
             </el-form-item>
           </el-col>
 
-          <el-col
-            :md="4"
-            :xs="24"
-          >
+          <el-col v-if="!problem.isHeuristic" :md="4" :xs="24">
             <el-form-item :label="$t('m.Type')">
               <el-radio-group
                 v-model="problem.type"
@@ -521,7 +550,7 @@
                 v-model="problem.judgeMode"
                 @change="switchMode"
               >
-                <el-radio label="default">{{ $t('m.General_Judge') }}</el-radio>
+                <el-radio v-if="!problem.isHeuristic" label="default">{{ $t('m.General_Judge') }}</el-radio>
                 <el-radio label="spj">{{ $t('m.Special_Judge') }}</el-radio>
                 <el-radio label="interactive">{{
                   $t('m.Interactive_Judge')
@@ -559,7 +588,6 @@
                   icon="el-icon-folder-checked"
                   @click="compileSPJ"
                   :loading="loadingCompile"
-                  style="margin-left:10px"
                 >{{ $t('m.Compile') }}
                 </el-button>
               </template>
@@ -615,7 +643,6 @@
           >
             <el-radio-group
               v-model="problem.judgeCaseMode"
-              @change="switchJudgeCaseMode"
             >
               <el-radio :label="JUDGE_CASE_MODE.DEFAULT">
                 {{ problem.type == 1 ? $t('m.OI_Judge_Case_Default_Mode'): $t('m.ACM_Judge_Case_Default_Mode')}}
@@ -640,11 +667,19 @@
             </el-switch>
           </el-form-item>
 
+          <el-form-item v-if="problem.isHeuristic && scoringGroups.length">
+            <el-button size="small" plain type="primary" @click="distributeScore">{{ $t('m.Heuristic_Distribute') }}</el-button>
+            <span v-if="weighted">{{ $t('m.Heuristic_Weights') }} {{ caseTotal }}</span>
+            <span v-else :class="{ 'score-mismatch': caseTotal !== problem.ioScore }">
+              {{ $t('m.Total_Score') }} {{ caseTotal }} / {{ problem.ioScore }}
+            </span>
+          </el-form-item>
           <div v-show="problem.isUploadCase">
             <el-col :span="24">
               <el-form-item :error="error.testcase">
                 <el-upload
                   :action="uploadFileUrl+'?mode='+problem.judgeCaseMode"
+                  :headers="{ Authorization: $store.getters.token }"
                   name="file"
                   :show-file-list="true"
                   :on-success="uploadSucceeded"
@@ -706,15 +741,15 @@
                 </vxe-table-column>
                 <vxe-table-column
                   field="score"
-                  :title="$t('m.Score')"
+                  :title="$t(weighted ? 'm.Heuristic_Weight' : 'm.Score')"
                   v-if="problem.type == 1"
                   min-width="100"
                 >
                   <template v-slot="{ row }">
                     <el-input
                       size="small"
-                      :placeholder="$t('m.Score')"
-                      v-model="row.score"
+                      :placeholder="$t(weighted ? 'm.Heuristic_Weight' : 'm.Score')"
+                      v-model.number="row.score"
                       :disabled="problem.type != 1"
                       type="number"
                     >
@@ -784,12 +819,12 @@
                     :span="24"
                     v-if="problem.type == 1"
                   >
-                    <el-form-item :label="$t('m.Score')">
+                    <el-form-item :label="$t(weighted ? 'm.Heuristic_Weight' : 'm.Score')">
                       <el-input
                         type="number"
                         size="small"
-                        :placeholder="$t('m.Score')"
-                        v-model="sample.score"
+                        :placeholder="$t(weighted ? 'm.Heuristic_Weight' : 'm.Score')"
+                        v-model.number="sample.score"
                       >
                       </el-input>
                     </el-form-item>
@@ -861,8 +896,27 @@
         >{{
           $t('m.Save')
         }}</el-button>
+        <el-button size="small" icon="el-icon-view" @click="previewVisible = true">
+          {{ $t('m.Problem_Preview') }}
+        </el-button>
       </el-form>
     </el-card>
+    <el-dialog
+      :visible.sync="previewVisible"
+      :title="problem.title || $t('m.Problem_Preview')"
+      width="min(900px, 94vw)"
+      top="5vh"
+      append-to-body
+    >
+      <div v-if="previewVisible" class="problem-preview">
+        <template v-if="problem.isHeuristic && problem.heuristicIntro">
+          <el-divider content-position="left">{{ $t('m.Heuristic_Intro') }}</el-divider>
+          <Markdown :content="problem.heuristicIntro" />
+          <el-divider content-position="left">{{ $t('m.Heuristic_Info') }}</el-divider>
+        </template>
+        <ProblemStatement :problem="problem" :examples="previewExamples" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -872,6 +926,8 @@ import { mapGetters } from "vuex";
 import api from "@/common/api";
 import myMessage from "@/common/message";
 import { PROBLEM_LEVEL, JUDGE_CASE_MODE } from "@/common/constants";
+import Markdown from "@/components/oj/common/Markdown";
+import ProblemStatement from "@/components/oj/common/ProblemStatement";
 const Editor = () => import("@/components/admin/Editor.vue");
 const Accordion = () => import("@/components/admin/Accordion.vue");
 const AddExtraFile = () => import("@/components/admin/AddExtraFile.vue");
@@ -879,29 +935,28 @@ const CodeMirror = () => import("@/components/admin/CodeMirror.vue");
 export default {
   name: "Problem",
   components: {
+    Markdown,
+    ProblemStatement,
     Accordion,
     AddExtraFile,
     CodeMirror,
     Editor,
   },
   data() {
+    const requiredOnBlur = label => ({
+      required: true,
+      message: this.$t(label) + " " + this.$t("m.is_required"),
+      trigger: "blur",
+    });
     return {
+      previewVisible: false,
       rules: {
-        title: {
-          required: true,
-          message: "Title is required",
-          trigger: "blur",
-        },
-        input_description: {
-          required: true,
-          message: "Input Description is required",
-          trigger: "blur",
-        },
-        output_description: {
-          required: true,
-          message: "Output Description is required",
-          trigger: "blur",
-        },
+        title: requiredOnBlur("m.Title"),
+        input: requiredOnBlur("m.Input"),
+        output: requiredOnBlur("m.Output"),
+        timeLimit: requiredOnBlur("m.Time_Limit"),
+        memoryLimit: requiredOnBlur("m.Memory_Limit"),
+        stackLimit: requiredOnBlur("m.Stack_Limit"),
       },
       backPath: "",
       loadingCompile: false,
@@ -1139,9 +1194,9 @@ export default {
   methods: {
     init() {
       this.sampleIndex = 1;
+      this.backPath = this.$route.query.back;
       if (this.mode === "edit") {
         this.pid = this.$route.params.problemId;
-        this.backPath = this.$route.query.back;
         this.title = this.$i18n.t("m.Edit_Problem");
         let funcName = {
           "admin-edit-problem": "admin_getProblem",
@@ -1158,7 +1213,12 @@ export default {
           data.spjLanguage = data.spjLanguage || "C";
           this.spjRecord.spjLanguage = data.spjLanguage;
           this.spjRecord.spjCode = data.spjCode;
-          this.judgeCaseModeRecord = data.judgeCaseModeRecord;
+          this.judgeCaseModeRecord = data.judgeCaseMode;
+          if (data.isHeuristic) {
+            data.heuristicIntro = data.heuristicIntro || data.description;
+            data.heuristicStartTime = data.heuristicStartTime || null;
+            data.heuristicEndTime = data.heuristicEndTime || null;
+          }
           this.problem = data;
           this.problem["examples"] = utils.stringToExamples(data.examples);
           if (this.problem["examples"].length > 0) {
@@ -1212,6 +1272,17 @@ export default {
           this.problemTags = res.data.data;
         });
       } else {
+        const heuristic = this.$route.path.startsWith('/admin/heuristic/');
+        this.problem = {
+          ...this.reProblem,
+          isHeuristic: heuristic,
+          ...(heuristic ? {
+            heuristicIntro: "", heuristicStartTime: null, heuristicEndTime: null,
+            ioScore: 100, spjLanguage: "C",
+          } : {}),
+          type: heuristic ? 1 : this.reProblem.type,
+          judgeMode: heuristic ? 'spj' : this.reProblem.judgeMode,
+        };
         this.addExample();
         this.testCaseUploaded = false;
         this.title = this.$i18n.t("m.Create_Problem");
@@ -1347,6 +1418,19 @@ export default {
       }
     },
 
+    distributeScore() {
+      const groups = this.scoringGroups;
+      if (!groups.length || !this.problem.ioScore) return;
+      if (this.weighted) {
+        groups.forEach(([sample]) => this.$set(sample, "score", 1));
+        return;
+      }
+      const base = Math.floor(this.problem.ioScore / groups.length);
+      const remainder = this.problem.ioScore % groups.length;
+      groups.forEach((group, i) => {
+        group.forEach(sample => this.$set(sample, "score", base + (i < remainder ? 1 : 0)));
+      });
+    },
     problemTypeChange(type) {
       if (type == 1) {
         let length = this.problemSamples.length;
@@ -1376,7 +1460,7 @@ export default {
         this.problemSamples.push({
           input: "",
           output: "",
-          score: this.problem.type == 0 ? null : 0,
+          score: this.problem.type == 0 ? null : this.weighted ? 1 : 0,
           groupNum: this.problem.type == 0 ? null : len,
           pid: this.pid,
           isOpen: true,
@@ -1386,13 +1470,14 @@ export default {
         this.problemSamples.push({
           input: "",
           output: "",
-          score: this.problem.type == 0 ? null : 0,
+          score: this.problem.type == 0 ? null : this.weighted ? 1 : 0,
           groupNum: this.problem.type == 0 ? null : len,
           pid: this.pid,
           isOpen: true,
           index: len
         });
       }
+      if (this.problem.isHeuristic && this.problemSamples.length === 1) this.distributeScore();
       this.sampleIndex = len + 1;
       this.sortManualProblemSampleList();
     },
@@ -1418,7 +1503,7 @@ export default {
       let averSorce = parseInt(100 / fileList.length);
       let add_1_num = 100 - averSorce * fileList.length;
       for (let i = 0; i < fileList.length; i++) {
-        if (averSorce) {
+        if (!this.problem.isHeuristic && averSorce) {
           if (i >= fileList.length - add_1_num) {
             fileList[i].score = averSorce + 1;
           } else {
@@ -1431,6 +1516,7 @@ export default {
         fileList[i].pid = this.problem.id;
       }
       this.problem.testCaseScore = fileList;
+      if (this.problem.isHeuristic) this.distributeScore();
       this.problem.testCaseScore.forEach((item, index) => {
         item.index = index + 1;
       });
@@ -1508,6 +1594,27 @@ export default {
       });
     },
     submit() {
+      if (this.problem.isHeuristic) {
+        const { heuristicIntro, heuristicStartTime, heuristicEndTime, ioScore } = this.problem;
+        if (!(this.problem.title || "").trim() || !(this.problem.description || "").trim()) {
+          const label = (this.problem.title || "").trim() ? "m.Description" : "m.Title";
+          return myMessage.error(this.$t(label) + " " + this.$t("m.is_required"));
+        }
+        if (!heuristicIntro || !heuristicIntro.trim()) {
+          return myMessage.error(this.$t("m.Heuristic_Intro") + " " + this.$t("m.is_required"));
+        }
+        if (!heuristicStartTime || !heuristicEndTime ||
+            !(new Date(heuristicStartTime) < new Date(heuristicEndTime))) {
+          return myMessage.error(this.$t("m.Heuristic_Dates"));
+        }
+        if (this.weighted && this.scoringGroups.length &&
+            (this.caseTotal <= 0 || this.scoringGroups.some(([sample]) => !Number.isInteger(sample.score) || sample.score < 0))) {
+          return myMessage.error(this.$t("m.Heuristic_Weight_Error"));
+        }
+        if (!ioScore || (!this.weighted && this.scoringGroups.length && this.caseTotal !== ioScore)) {
+          return myMessage.error(this.$t("m.Heuristic_Score_Error"));
+        }
+      }
       if (!this.problem.problemId) {
         myMessage.error(
           this.$i18n.t("m.Problem_Display_ID") +
@@ -1579,7 +1686,7 @@ export default {
           // 同时是oi题目，则对应的每个测试样例的io得分不能为空或小于0
           if (this.problem.type == 1) {
             for (let i = 0; i < this.problemSamples.length; i++) {
-              if (this.problemSamples[i].score == "") {
+              if (this.problemSamples[i].score === "") {
                 myMessage.error(
                   this.$i18n.t("m.Problem_Sample") +
                     (this.problemSamples[i].index) +
@@ -1635,7 +1742,7 @@ export default {
           if (this.problem.type == 1) {
             let problemSamples = this.problem.testCaseScore;
             for (let i = 0; i < problemSamples.length; i++) {
-              if (problemSamples[i].score == "") {
+              if (problemSamples[i].score === "") {
                 myMessage.error(
                   this.$i18n.t("m.Problem_Sample") +
                     (i + 1) +
@@ -1828,7 +1935,7 @@ export default {
         problemDto["samples"] = this.problemSamples;
       }
 
-      if (this.judgeCaseModeRecord != this.problem.judgeCaseModeRecord) {
+      if (this.judgeCaseModeRecord != this.problem.judgeCaseMode) {
         problemDto["changeJudgeCaseMode"] = true;
       } else {
         problemDto["changeJudgeCaseMode"] = false;
@@ -1857,7 +1964,7 @@ export default {
             if (this.backPath) {
               this.$router.push({ path: this.backPath });
             } else {
-              this.$router.push({ name: "admin-problem-list" });
+              this.$router.push({ name: this.problem.isHeuristic ? "admin-heuristic" : "admin-problem-list" });
             }
           }
         })
@@ -1865,12 +1972,54 @@ export default {
     },
   },
   computed: {
+    previewExamples() {
+      return this.problem.examples.filter(sample => sample.input || sample.output);
+    },
     ...mapGetters(["userInfo"]),
+    weighted() {
+      return this.problem.isHeuristic && this.problem.judgeCaseMode === JUDGE_CASE_MODE.DEFAULT;
+    },
+    scoringGroups() {
+      const samples = this.problem.isUploadCase ? this.problem.testCaseScore : this.problemSamples;
+      if (this.problem.judgeCaseMode === JUDGE_CASE_MODE.DEFAULT) return samples.map(sample => [sample]);
+      const groups = new Map();
+      for (const sample of samples) {
+        const key = Number(sample.groupNum);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(sample);
+      }
+      return Array.from(groups.values());
+    },
+    caseTotal() {
+      return this.scoringGroups.reduce((total, group) => {
+        const scores = group.map(sample => Number(sample.score));
+        return total + (this.problem.judgeCaseMode === JUDGE_CASE_MODE.SUBTASK_LOWEST
+          ? Math.min(...scores)
+          : Math.round(scores.reduce((a, b) => a + b, 0) / scores.length));
+      }, 0);
+    },
   },
 };
 </script>
 
 <style scoped>
+.problem-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.problem-preview {
+  color: #303133;
+  overflow-wrap: anywhere;
+}
+.heuristic-schedule .el-date-editor,
+.heuristic-schedule .el-input-number {
+  width: 100%;
+}
+.score-mismatch {
+  color: #f56c6c;
+}
 /deep/.el-form-item__label {
   padding: 0 !important;
 }

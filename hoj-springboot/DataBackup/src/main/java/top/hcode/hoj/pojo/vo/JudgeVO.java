@@ -6,6 +6,7 @@ import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.Date;
 
 /**
@@ -57,7 +58,7 @@ public class JudgeVO {
     private Integer memory;
 
     @ApiModelProperty(value = "题目得分，ACM题目默认为null")
-    private Integer score;
+    private BigDecimal score;
 
     @ApiModelProperty(value = "该题在OI排行榜的分数")
     private Integer oiRankScore;

@@ -37,8 +37,9 @@ public class AdminProblemController {
                                                        @RequestParam(value = "currentPage", required = false) Integer currentPage,
                                                        @RequestParam(value = "keyword", required = false) String keyword,
                                                        @RequestParam(value = "auth", required = false) Integer auth,
-                                                       @RequestParam(value = "oj", required = false) String oj) {
-        return CommonResult.successResponse(adminProblemManager.getProblemList(limit, currentPage, keyword, auth, oj));
+                                                       @RequestParam(value = "oj", required = false) String oj,
+                                                       @RequestParam(value = "heuristic", defaultValue = "false") boolean heuristic) {
+        return CommonResult.successResponse(adminProblemManager.getProblemList(limit, currentPage, keyword, auth, oj, heuristic));
     }
 
     @GetMapping("")

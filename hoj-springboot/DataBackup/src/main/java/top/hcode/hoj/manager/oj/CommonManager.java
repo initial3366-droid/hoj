@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.validator.HeuristicAccess;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.wf.captcha.ArithmeticCaptcha;
@@ -197,6 +198,12 @@ public class CommonManager {
     }
 
     public List<CodeTemplate> getProblemCodeTemplate(Long pid) {
+        Problem problem = problemEntityService.getOne(new QueryWrapper<Problem>()
+                .select("id", "auth", "is_heuristic", "heuristic_start_time", "heuristic_end_time")
+                .eq("id", pid));
+        if (problem == null || !HeuristicAccess.canView(problem, System.currentTimeMillis())) {
+            return Collections.emptyList();
+        }
         QueryWrapper<CodeTemplate> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("pid", pid);
         return codeTemplateEntityService.list(queryWrapper);

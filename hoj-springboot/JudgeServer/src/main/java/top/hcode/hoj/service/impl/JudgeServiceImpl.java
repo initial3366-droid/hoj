@@ -55,7 +55,7 @@ public class JudgeServiceImpl implements JudgeService {
     // Select the execution inputs only. Each evaluation adjusts its own mutable limits.
     private Problem evaluationProblem(Long pid) {
         return problemEntityService.getOne(new QueryWrapper<Problem>()
-                .select("id", "type", "io_score", "difficulty", "judge_mode", "judge_case_mode",
+                .select("id", "type", "is_heuristic", "io_score", "difficulty", "judge_mode", "judge_case_mode",
                         "time_limit", "memory_limit", "stack_limit", "user_extra_file", "judge_extra_file",
                         "case_version", "spj_code", "spj_language", "problem_id", "is_remove_end_blank",
                         "is_file_io", "io_read_file_name", "io_write_file_name", "is_remote")
@@ -79,6 +79,7 @@ public class JudgeServiceImpl implements JudgeService {
         response.leaseId = request.leaseId;
         response.status = result.getStatus();
         response.score = result.getScore();
+        response.heuristicScore = result.getHeuristicScore();
         response.oiRankScore = result.getOiRankScore();
         response.memory = result.getMemory();
         response.time = result.getTime();
@@ -89,6 +90,7 @@ public class JudgeServiceImpl implements JudgeService {
             item.time = row.getTime();
             item.memory = row.getMemory();
             item.score = row.getScore();
+            item.heuristicScore = row.getHeuristicScore();
             item.status = row.getStatus();
             item.inputData = row.getInputData();
             item.outputData = row.getOutputData();

@@ -56,8 +56,9 @@ public class JudgeController {
                                                      @RequestParam(value = "status", required = false) Integer searchStatus,
                                                      @RequestParam(value = "username", required = false) String searchUsername,
                                                      @RequestParam(value = "completeProblemID", defaultValue = "false") Boolean completeProblemID,
+                                                     @RequestParam(value = "heuristicMine", defaultValue = "false") boolean heuristicMine,
                                                      @RequestParam(value = "gid", required = false) Long gid) {
-        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getJudgeList(limit, currentPage, onlyMine, searchPid, searchStatus, searchUsername, completeProblemID, gid)));
+        return ApiCall.invoke(() -> CommonResult.successResponse(judgeManager.getJudgeList(limit, currentPage, onlyMine, searchPid, searchStatus, searchUsername, completeProblemID, gid, heuristicMine)));
     }
 
     /**

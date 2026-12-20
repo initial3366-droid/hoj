@@ -51,6 +51,7 @@
                         SELECT MAX(oi_rank_score) AS score, uid, pid
                         FROM judge
                         WHERE cid=0 AND gid is null
+                          AND NOT EXISTS (SELECT 1 FROM problem p WHERE p.id=judge.pid AND p.is_heuristic=1)
                         GROUP BY pid, uid
                     ) s
                 ON s.uid = u.uuid
@@ -107,7 +108,8 @@
     <!-- 子查询-->
     <select id="getProblemScore" resultType="java.lang.Integer">
         SELECT MAX(oi_rank_score) AS sum_score FROM judge
-        WHERE uid=#{uid} AND cid=0 AND gid is null AND score IS NOT NULL GROUP BY pid
+        WHERE uid=#{uid} AND cid=0 AND gid is null AND score IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM problem p WHERE p.id=judge.pid AND p.is_heuristic=1) GROUP BY pid
     </select>
 
 

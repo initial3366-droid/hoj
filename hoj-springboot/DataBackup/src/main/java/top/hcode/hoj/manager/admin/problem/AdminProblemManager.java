@@ -65,14 +65,14 @@ public class AdminProblemManager {
     @Autowired
     private RemoteProblemManager remoteProblemManager;
 
-    public IPage<Problem> getProblemList(Integer limit, Integer currentPage, String keyword, Integer auth, String oj) {
+    public IPage<Problem> getProblemList(Integer limit, Integer currentPage, String keyword, Integer auth, String oj, boolean heuristic) {
         if (currentPage == null || currentPage < 1) currentPage = 1;
         if (limit == null || limit < 1) limit = 10;
         IPage<Problem> iPage = new Page<>(currentPage, limit);
         IPage<Problem> problemList;
 
         QueryWrapper<Problem> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("is_group", false)
+        queryWrapper.eq("is_group", false).eq("is_heuristic", heuristic)
                 .orderByDesc("id");
 
         // 根据oj筛选过滤
@@ -138,6 +138,7 @@ public class AdminProblemManager {
     public void addProblem(ProblemDTO problemDto) throws StatusFailException {
 
         problemValidator.validateProblem(problemDto.getProblem());
+        problemValidator.validateHeuristic(problemDto);
 
         QueryWrapper<Problem> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("problem_id", problemDto.getProblem().getProblemId().toUpperCase());
@@ -156,6 +157,7 @@ public class AdminProblemManager {
     public void updateProblem(ProblemDTO problemDto) throws StatusForbiddenException, StatusFailException {
 
         problemValidator.validateProblemUpdate(problemDto.getProblem());
+        problemValidator.validateHeuristic(problemDto);
 
         // 获取当前登录的用户
         AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();

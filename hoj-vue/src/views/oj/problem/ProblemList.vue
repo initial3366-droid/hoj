@@ -413,6 +413,7 @@ export default {
     this.getTagList(this.query.oj);
     this.loadings.table = true;
     setTimeout(() => {
+      if (!this.$refs.problemList) return;
       // 将指定列设置为隐藏状态
       this.$refs.problemList.getColumnByField('tag').visible = false;
       this.$refs.problemList.refreshColumn();

@@ -1,13 +1,6 @@
 <template>
-  <div class="contest-body">
-    <el-row>
-      <el-col :xs="24" :md="24" :lg="24">
-        <el-card shadow>
-          <div class="contest-title">
-            <div slot="header">
-              <span class="panel-title">{{ contest.title }}</span>
-            </div>
-          </div>
+  <ContestLayout :title="contest.title">
+    <template slot="summary">
           <el-row style="margin-top: 10px;">
             <el-col :span="14" class="text-align:left">
               <el-tooltip
@@ -75,22 +68,7 @@
               </template>
             </el-col>
           </el-row>
-          <div class="contest-time">
-            <el-row>
-              <el-col :xs="24" :md="12" class="left">
-                <p>
-                  <i class="fa fa-hourglass-start" aria-hidden="true"></i>
-                  {{ $t('m.StartAt') }}：{{ contest.startTime | localtime }}
-                </p>
-              </el-col>
-              <el-col :xs="24" :md="12" class="right">
-                <p>
-                  <i class="fa fa-hourglass-end" aria-hidden="true"></i>
-                  {{ $t('m.EndAt') }}：{{ contest.endTime | localtime }}
-                </p>
-              </el-col>
-            </el-row>
-          </div>
+          <ContestTime :start="contest.startTime" :end="contest.endTime" />
           <div class="slider">
             <el-slider
               v-model="progressValue"
@@ -126,10 +104,7 @@
                 </div>
               </el-popover>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
-    <div class="sub-menu">
+    </template>
       <!-- 判断是否需要密码验证 -->
 
       <el-tabs @tab-click="tabClick" v-model="route_name">
@@ -336,10 +311,11 @@
         </el-tab-pane>
 
       </el-tabs>
-    </div>
-  </div>
+  </ContestLayout>
 </template>
 <script>
+import ContestTime from '@/components/oj/contest/ContestTime';
+import ContestLayout from '@/components/oj/contest/ContestLayout';
 import time from '@/common/time';
 import moment from 'moment';
 import api from '@/common/api';
@@ -358,6 +334,8 @@ import Markdown from "@/components/oj/common/Markdown";
 export default {
   name: 'ContestDetails',
   components: {
+    ContestLayout,
+    ContestTime,
     Markdown
   },
   data() {
@@ -556,21 +534,9 @@ export default {
   font-weight: 500;
 }
 @media screen and (min-width: 768px) {
-  .contest-time .left {
-    text-align: left;
-  }
-  .contest-time .right {
-    text-align: right;
-  }
   .password-form-card {
     width: 400px;
     margin: 0 auto;
-  }
-}
-@media screen and (max-width: 768px) {
-  .contest-time .left,
-  .contest-time .right {
-    text-align: center;
   }
 }
 /deep/.el-slider__button {
@@ -585,24 +551,6 @@ export default {
   height: 10px !important;
   background-color: #09be24 !important;
 }
-/deep/ .el-card__header {
-  border-bottom: 0px;
-  padding-bottom: 0px;
-}
-/deep/.el-tabs__nav-wrap {
-  background: #fff;
-  border-radius: 3px;
-}
-/deep/.el-tabs--top .el-tabs__item.is-top:nth-child(2) {
-  padding-left: 20px;
-}
-.contest-title {
-  text-align: center;
-}
-.contest-time {
-  width: 100%;
-  font-size: 16px;
-}
 .el-tag--dark {
   border-color: #fff;
 }
@@ -611,9 +559,6 @@ export default {
   background: #fff;
   border: 1px solid #e9eaec;
   font-size: 18px;
-}
-.sub-menu {
-  margin-top: 15px;
 }
 .password-form-tips {
   text-align: center;

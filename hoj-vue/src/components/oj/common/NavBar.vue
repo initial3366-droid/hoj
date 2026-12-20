@@ -65,6 +65,9 @@
               ></i
               >{{ $t('m.NavBar_Group') }}</el-menu-item
             >
+            <el-menu-item index="/heuristic">
+              <i class="el-icon-discover"></i>{{ $t('m.Heuristic') }}
+            </el-menu-item>
             <el-submenu index="about">
               <template slot="title"
                 ><i class="el-icon-info"></i>{{ $t('m.NavBar_About') }}</template
@@ -558,6 +561,14 @@
             <mu-list-item-title>{{ $t('m.NavBar_Group') }}</mu-list-item-title>
           </mu-list-item>
 
+          <mu-list-item button to="/heuristic" active-class="mobile-menu-active"
+            @click="opendrawer = !opendrawer">
+            <mu-list-item-action>
+              <mu-icon value=":el-icon-discover" size="24"></mu-icon>
+            </mu-list-item-action>
+            <mu-list-item-title>{{ $t('m.Heuristic') }}</mu-list-item-title>
+          </mu-list-item>
+
           <mu-list-item
             button
             :ripple="false"
@@ -952,6 +963,18 @@ export default {
 }
 .el-menu-item {
   padding: 0 13px;
+}
+@media (min-width: 992px) and (max-width: 1510px) {
+  #header .el-menu--horizontal > .el-menu-item,
+  #header .el-menu--horizontal > .el-submenu /deep/ .el-submenu__title {
+    padding: 0 7px;
+  }
+}
+@media (min-width: 992px) and (max-width: 1320px) {
+  #header .el-menu--horizontal > .el-menu-item i,
+  #header .el-menu--horizontal > .el-submenu /deep/ .el-submenu__title i:first-child {
+    display: none;
+  }
 }
 .el-menu-item:hover, .el-menu .el-menu-item:hover{
   border-bottom: 2px solid #2474b5 !important;

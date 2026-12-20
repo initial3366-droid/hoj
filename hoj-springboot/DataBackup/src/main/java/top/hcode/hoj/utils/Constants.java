@@ -230,7 +230,7 @@ public class Constants {
 
         TESTCASE_TMP_FOLDER("/hoj/file/zip"),
 
-        TESTCASE_BASE_FOLDER("/hoj/testcase"),
+        TESTCASE_BASE_FOLDER(System.getenv().getOrDefault("HOJ_TEST_CASE_DIR", "/hoj/testcase")),
 
         FILE_DOWNLOAD_TMP_FOLDER("/hoj/file/zip/download"),
 

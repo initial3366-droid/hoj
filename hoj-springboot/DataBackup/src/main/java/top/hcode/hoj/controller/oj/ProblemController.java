@@ -2,6 +2,7 @@ package top.hcode.hoj.controller.oj;
 
 import top.hcode.hoj.common.result.ApiCall;
 import top.hcode.hoj.manager.oj.ProblemManager;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,8 +47,22 @@ public class ProblemController {
                                                         @RequestParam(value = "keyword", required = false) String keyword,
                                                         @RequestParam(value = "tagId", required = false) List<Long> tagId,
                                                         @RequestParam(value = "difficulty", required = false) Integer difficulty,
-                                                        @RequestParam(value = "oj", required = false) String oj) {
-        return CommonResult.successResponse(problemManager.getProblemList(limit, currentPage, keyword, tagId, difficulty, oj));
+                                                        @RequestParam(value = "oj", required = false) String oj,
+                                                       @RequestParam(value = "heuristic", defaultValue = "false") boolean heuristic) {
+        return CommonResult.successResponse(problemManager.getProblemList(limit, currentPage, keyword, tagId, difficulty, oj, heuristic));
+    }
+
+    @GetMapping("/heuristic/scores")
+    @AnonApi
+    public CommonResult<IPage<HeuristicScoreVO>> getHeuristicScores(
+            @RequestParam("problemId") String problemId,
+            @RequestParam(value = "allScores", defaultValue = "false") boolean allScores,
+            @RequestParam(value = "username", required = false) String username,
+            @RequestParam(value = "author", required = false) String author,
+            @RequestParam(value = "status", required = false) Integer status,
+            @RequestParam(value = "currentPage", defaultValue = "1") int currentPage,
+            @RequestParam(value = "limit", defaultValue = "20") int limit) {
+        return CommonResult.successResponse(problemManager.getHeuristicScores(problemId, allScores, username, author, status, currentPage, limit));
     }
 
     /**

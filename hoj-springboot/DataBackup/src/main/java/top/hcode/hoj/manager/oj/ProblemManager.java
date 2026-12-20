@@ -1,9 +1,11 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.validator.HeuristicAccess;
 import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DateUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,7 +93,7 @@ public class ProblemManager {
      * @Since 2020/10/27
      */
     public Page<ProblemVO> getProblemList(Integer limit, Integer currentPage,
-                                          String keyword, List<Long> tagId, Integer difficulty, String oj) {
+                                          String keyword, List<Long> tagId, Integer difficulty, String oj, boolean heuristic) {
         // 页数，每页题数若为空，设置默认值
         if (currentPage == null || currentPage < 1) currentPage = 1;
         if (limit == null || limit < 1) limit = 10;
@@ -104,7 +106,14 @@ public class ProblemManager {
             oj = "Mine";
         }
         return problemEntityService.getProblemList(limit, currentPage, null, keyword,
-                difficulty, tagId, oj);
+                difficulty, tagId, oj, heuristic);
+    }
+
+    public IPage<HeuristicScoreVO> getHeuristicScores(String problemId, boolean allScores, String username,
+                                                          String author, Integer status, int currentPage, int limit) {
+        Page<HeuristicScoreVO> page = new Page<>(Math.max(1, currentPage), Math.min(100, Math.max(1, limit)));
+        page.setOptimizeCountSql(false);
+        return problemEntityService.getBaseMapper().getHeuristicScores(page, problemId, allScores, username, author, status);
     }
 
     /**
@@ -116,7 +125,7 @@ public class ProblemManager {
         QueryWrapper<Problem> queryWrapper = new QueryWrapper<>();
         // 必须是公开题目
         queryWrapper.select("problem_id").eq("auth", 1)
-                .eq("is_group", false);
+                .eq("is_group", false).eq("is_heuristic", false);
         List<Problem> list = problemEntityService.list(queryWrapper);
         if (list.size() == 0) {
             throw new StatusFailException("获取随机题目失败，题库暂无公开题目！");
@@ -262,7 +271,8 @@ public class ProblemManager {
         if (problem == null) {
             throw new StatusNotFoundException("该题号对应的题目不存在");
         }
-        if (problem.getAuth() != 1) {
+        boolean heuristicAdmin = Boolean.TRUE.equals(problem.getIsHeuristic()) && HeuristicAccess.isAdmin();
+        if (problem.getAuth() != 1 && !heuristicAdmin) {
             throw new StatusForbiddenException("该题号对应题目并非公开题目，不支持访问！");
         }
 
@@ -325,8 +335,16 @@ public class ProblemManager {
                 .setSpjLanguage(null);
 
         // 将数据统一写入到一个Vo返回数据实体类中
-        return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode,
-                publicAuthorNames.byUsername(problem.getAuthor()));
+        ProblemInfoVO info = new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode,
+                publicAuthorNames.byUsername(problem.getAuthor()), true);
+        if (!HeuristicAccess.canView(problem, info.getServerTime())) {
+            info.setCanViewStatement(false);
+            problem.setDescription(null).setInput(null).setOutput(null).setExamples(null)
+                    .setHint(null).setSource(null).setUserExtraFile(null)
+                    .setIoReadFileName(null).setIoWriteFileName(null);
+            LangNameAndCode.clear();
+        }
+        return info;
     }
 
     public LastAcceptedCodeVO getUserLastAcceptedCode(Long pid, Long cid) {

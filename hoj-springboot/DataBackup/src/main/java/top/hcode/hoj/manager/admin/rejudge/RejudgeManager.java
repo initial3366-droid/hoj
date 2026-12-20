@@ -162,7 +162,7 @@ public class RejudgeManager {
                 .setMemory(null)
                 .setErrorMessage(null)
                 .setOiRankScore(null)
-                .setScore(null);
+                .setHeuristicScore(null).setScore(null);
         boolean isUpdateJudgeOk = judgeEntityService.updateById(judge);
 
         if (!resetContestRecordResult || !isUpdateJudgeOk) {
@@ -185,7 +185,7 @@ public class RejudgeManager {
                     .setErrorMessage(null)
                     .setOiRankScore(null)
                     .setIsManual(false)
-                    .setScore(null);
+                    .setHeuristicScore(null).setScore(null);
             submitIdList.add(judge.getSubmitId());
         }
         boolean resetJudgeResult = judgeEntityService.updateBatchById(rejudgeList);
@@ -254,7 +254,7 @@ public class RejudgeManager {
                     score = 0;
                 }
                 oiRankScore = (int) Math.round(problem.getDifficulty() * 2 + 0.1 * score);
-                judgeUpdateWrapper.set("score", score)
+                judgeUpdateWrapper.set("score", score).set("heuristic_score", null)
                         .set("oi_rank_score", oiRankScore);
             } else {
                 score = null;
@@ -329,7 +329,7 @@ public class RejudgeManager {
 
         UpdateWrapper<Judge> judgeUpdateWrapper = new UpdateWrapper<>();
         judgeUpdateWrapper
-                .set("status", -4).set("score", null).set("oi_rank_score", null)
+                .set("status", -4).set("score", null).set("heuristic_score", null).set("oi_rank_score", null)
                 .set("is_manual", true).set("judger", userRolesVo.getUsername())
                 .eq("submit_id", judge.getSubmitId());
         boolean isUpdateOK = judgeEntityService.update(judgeUpdateWrapper);

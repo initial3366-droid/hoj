@@ -7,6 +7,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.math.BigDecimal;
 import java.io.Serializable;
 import java.util.Date;
 
@@ -66,6 +69,15 @@ public class Judge implements Serializable {
     @ApiModelProperty(value = "IO判题不为空")
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer score;
+
+    @JsonIgnore
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal heuristicScore;
+
+    @JsonGetter("score")
+    public Number displayScore() {
+        return heuristicScore != null ? heuristicScore : score;
+    }
 
     @ApiModelProperty(value = "代码长度")
     private Integer length;

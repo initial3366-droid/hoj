@@ -6,6 +6,8 @@ export default {
 
   getProblemTagsAndClassification: get("get-problem-tags-and-classification", (oj) => ({ oj })),
 
+  getHeuristicScores: get('heuristic/scores'),
+
   getProblemList(searchParams) {
     let params = {}
     Object.keys(searchParams).forEach((element) => {

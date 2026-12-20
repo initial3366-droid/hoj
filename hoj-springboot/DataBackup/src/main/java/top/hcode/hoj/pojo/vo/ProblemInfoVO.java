@@ -37,4 +37,8 @@ public class ProblemInfoVO {
     private HashMap<String, String> codeTemplate;
 
     private String authorRealName;
+
+    private final long serverTime = System.currentTimeMillis();
+
+    private boolean canViewStatement;
 }

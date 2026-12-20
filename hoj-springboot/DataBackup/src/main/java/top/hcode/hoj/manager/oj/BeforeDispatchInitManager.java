@@ -84,7 +84,8 @@ public class BeforeDispatchInitManager {
         AccountProfile userRolesVo = (AccountProfile) SecurityUtils.getSubject().getPrincipal();
 
         QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
-        problemQueryWrapper.select("id", "problem_id", "auth", "is_group", "gid");
+        problemQueryWrapper.select("id", "problem_id", "auth", "is_group", "gid",
+                "is_heuristic", "heuristic_start_time", "heuristic_end_time");
         problemQueryWrapper.eq("problem_id", problemId);
         Problem problem = problemEntityService.getOne(problemQueryWrapper, false);
 
@@ -92,6 +93,7 @@ public class BeforeDispatchInitManager {
             throw new StatusForbiddenException("错误！当前题目已不存在，不可提交！");
         }
 
+        validateHeuristicTime(problem, judge);
         if (problem.getAuth() == 2) {
             throw new StatusForbiddenException("错误！当前题目不可提交！");
         }
@@ -163,6 +165,7 @@ public class BeforeDispatchInitManager {
             throw new StatusForbiddenException("错误！当前题目已不存在，不可提交！");
         }
 
+        validateHeuristicTime(problem, judge);
         if (problem.getAuth() == 2) {
             throw new StatusForbiddenException("错误！当前题目已被隐藏，不可提交！");
         }
@@ -220,6 +223,7 @@ public class BeforeDispatchInitManager {
             throw new StatusForbiddenException("错误！当前题目已不存在，不可提交！");
         }
 
+        validateHeuristicTime(problem, judge);
         if (problem.getAuth() == 2) {
             throw new StatusForbiddenException("错误！当前题目不可提交！");
         }
@@ -249,4 +253,13 @@ public class BeforeDispatchInitManager {
     }
 
 
+    private void validateHeuristicTime(Problem problem, Judge judge) throws StatusForbiddenException {
+        if (!Boolean.TRUE.equals(problem.getIsHeuristic())) return;
+        if (problem.getHeuristicStartTime() != null && judge.getSubmitTime().before(problem.getHeuristicStartTime())) {
+            throw new StatusForbiddenException("启发式评测尚未开始，暂不能提交！");
+        }
+        if (problem.getHeuristicEndTime() != null && !judge.getSubmitTime().before(problem.getHeuristicEndTime())) {
+            throw new StatusForbiddenException("启发式评测已结束，不能再提交！");
+        }
+    }
 }

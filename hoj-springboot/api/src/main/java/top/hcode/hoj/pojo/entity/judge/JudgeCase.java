@@ -10,6 +10,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.math.BigDecimal;
 import java.io.Serializable;
 import java.util.Date;
 
@@ -52,6 +55,14 @@ public class JudgeCase implements Serializable {
 
     @ApiModelProperty(value = "IO得分")
     private Integer score;
+
+    @JsonIgnore
+    private BigDecimal heuristicScore;
+
+    @JsonGetter("score")
+    public Number displayScore() {
+        return heuristicScore != null ? heuristicScore : score;
+    }
 
     @ApiModelProperty(value = "测试该样例结果状态码")
     private Integer status;

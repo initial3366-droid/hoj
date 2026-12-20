@@ -4,12 +4,13 @@
       ref="md"
       @imgAdd="$imgAdd"
       @imgDel="$imgDel"
-      :ishljs="true"
+      v-highlight
+      :external-link="false"
+      :ishljs="false"
       :html="openHtml"
       :autofocus="false"
       :toolbars="toolbars"
       v-model="currentValue"
-      codeStyle="arduino-light"
     >
       <template v-slot:left-toolbar-after v-if="isAdminRole">
         <button

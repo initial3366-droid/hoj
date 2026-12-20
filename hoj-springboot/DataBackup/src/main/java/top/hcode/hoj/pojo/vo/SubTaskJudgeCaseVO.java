@@ -31,7 +31,7 @@ public class SubTaskJudgeCaseVO {
     /**
      * 该subtask最终结果所得分数
      */
-    private Integer score;
+    private Number score;
 
     /**
      * 该subtask最终结果状态码

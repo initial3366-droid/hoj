@@ -46,13 +46,13 @@ public class JudgeEntityService extends ServiceImpl<JudgeMapper, Judge> {
                                              String username,
                                              String uid,
                                              Boolean completeProblemID,
-                                             Long gid) {
+                                             Long gid, boolean heuristicMine) {
         Page<JudgeVO> page = new Page<>(currentPage, limit);
         page.setCountId("countCommonJudges");
         if (currentPage == 1 && searchPid == null && status == null && username == null && uid == null && gid == null) {
-            return publicFirstPages.run(limit, () -> baseMapper.getCommonJudgeList(page, null, null, null, null, completeProblemID, null));
+            return publicFirstPages.run(limit, () -> baseMapper.getCommonJudgeList(page, null, null, null, null, completeProblemID, null, false));
         }
-        return baseMapper.getCommonJudgeList(page, searchPid, status, username, uid, completeProblemID, gid);
+        return baseMapper.getCommonJudgeList(page, searchPid, status, username, uid, completeProblemID, gid, heuristicMine);
     }
 
     public IPage<JudgeVO> getContestJudgeList(Integer limit,

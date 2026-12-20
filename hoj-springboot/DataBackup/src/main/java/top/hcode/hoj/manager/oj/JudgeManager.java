@@ -46,6 +46,8 @@ import top.hcode.hoj.validator.GroupValidator;
 import top.hcode.hoj.validator.JudgeValidator;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -300,7 +302,7 @@ public class JudgeManager {
         judge.setVersion(judge.getVersion() + 1);
         judge.setErrorMessage(null)
                 .setOiRankScore(null)
-                .setScore(null)
+                .setHeuristicScore(null).setScore(null)
                 .setTime(null)
                 .setJudger("")
                 .setMemory(null);
@@ -353,6 +355,18 @@ public class JudgeManager {
         // 比赛提交只有比赛创建者和root账号可看代码
 
         SubmissionInfoVO submissionInfoVo = new SubmissionInfoVO();
+        Problem problem = problemEntityService.getById(judge.getPid());
+        if (problem == null) throw new StatusNotFoundException("此提交数据不存在！");
+        boolean heuristic = Boolean.TRUE.equals(problem.getIsHeuristic());
+        if (heuristic) {
+            // Historical shares must not expose contest code through a saved detail URL.
+            judge.setShare(false);
+            if (!isRoot && !SecurityUtils.getSubject().hasRole("problem_admin")
+                    && (userRolesVo == null || !judge.getUid().equals(userRolesVo.getUid()))) {
+                judge.setCode(null);
+                judge.setErrorMessage(null);
+            }
+        }
 
         if (judge.getCid() != 0) {
             if (userRolesVo == null) {
@@ -419,8 +433,6 @@ public class JudgeManager {
             }
         }
 
-        Problem problem = problemEntityService.getById(judge.getPid());
-
         // 只允许用户查看ce错误,sf错误，se错误信息提示
         if (judge.getStatus().intValue() != Constants.Judge.STATUS_COMPILE_ERROR.getStatus() &&
                 judge.getStatus().intValue() != Constants.Judge.STATUS_SYSTEM_ERROR.getStatus() &&
@@ -429,7 +441,7 @@ public class JudgeManager {
         }
         submissionInfoVo.setAuthorRealName(publicAuthorNames.byUid(judge.getUid()));
         submissionInfoVo.setSubmission(judge);
-        submissionInfoVo.setCodeShare(problem.getCodeShare());
+        submissionInfoVo.setCodeShare(heuristic ? Boolean.FALSE : problem.getCodeShare());
 
         return submissionInfoVo;
 
@@ -447,7 +459,7 @@ public class JudgeManager {
         }
 
         QueryWrapper<Judge> judgeQueryWrapper = new QueryWrapper<>();
-        judgeQueryWrapper.select("submit_id", "cid", "uid")
+        judgeQueryWrapper.select("submit_id", "cid", "uid", "pid")
                 .eq("submit_id", judge.getSubmitId());
 
         Judge judgeInfo = judgeEntityService.getOne(judgeQueryWrapper);
@@ -459,7 +471,9 @@ public class JudgeManager {
             throw new StatusForbiddenException("对不起，您不能修改他人的代码分享权限！");
         }
 
-        if (judgeInfo.getCid() != 0) { // 如果是比赛提交，不可分享！
+        if (judgeInfo.getCid() != 0 || (Boolean.TRUE.equals(judge.getShare()) &&
+                problemEntityService.lambdaQuery().eq(Problem::getId, judgeInfo.getPid())
+                        .eq(Problem::getIsHeuristic, true).exists())) {
             throw new StatusForbiddenException("对不起，您不能分享比赛题目的提交代码！");
         }
         UpdateWrapper<Judge> judgeUpdateWrapper = new UpdateWrapper<>();
@@ -483,7 +497,8 @@ public class JudgeManager {
                                        Integer searchStatus,
                                        String searchUsername,
                                        Boolean completeProblemID,
-                                       Long gid) throws StatusAccessDeniedException {
+                                       Long gid,
+                                       boolean heuristicMine) throws StatusAccessDeniedException {
         // 页数，每页题数若为空，设置默认值
         if (currentPage == null || currentPage < 1) currentPage = 1;
         if (limit == null || limit < 1) limit = 30;
@@ -506,6 +521,10 @@ public class JudgeManager {
             searchUsername = searchUsername.trim();
         }
 
+        if (heuristicMine && (uid == null || uid.isBlank() || gid != null || !Boolean.TRUE.equals(completeProblemID)
+                || searchPid == null || searchPid.isBlank())) {
+            throw new StatusAccessDeniedException("启发式提交仅支持查询本人在指定题目的记录！");
+        }
         return judgeEntityService.getCommonJudgeList(limit,
                 currentPage,
                 searchPid,
@@ -513,7 +532,7 @@ public class JudgeManager {
                 searchUsername,
                 uid,
                 completeProblemID,
-                gid);
+                gid, heuristicMine);
     }
 
 
@@ -629,13 +648,13 @@ public class JudgeManager {
         QueryWrapper<JudgeCase> wrapper = new QueryWrapper<>();
         if (judge.getCid() == 0) { // 非比赛提交
             if (userRolesVo == null) { // 没有登录
-                wrapper.select("time", "memory", "score", "status", "user_output", "group_num", "seq", "mode");
+                wrapper.select("time", "memory", "score", "heuristic_score", "status", "user_output", "group_num", "seq", "mode");
             } else {
                 boolean isRoot = SecurityUtils.getSubject().hasRole("root"); // 是否为超级管理员
                 if (!isRoot
                         && !SecurityUtils.getSubject().hasRole("admin")
                         && !SecurityUtils.getSubject().hasRole("problem_admin")) { // 不是管理员
-                    wrapper.select("time", "memory", "score", "status", "user_output", "group_num", "seq", "mode");
+                    wrapper.select("time", "memory", "score", "heuristic_score", "status", "user_output", "group_num", "seq", "mode");
                 }
             }
         } else { // 比赛提交
@@ -660,7 +679,7 @@ public class JudgeManager {
                             return null;
                         }
                     }
-                    wrapper.select("time", "memory", "score", "status", "user_output", "group_num", "seq", "mode");
+                    wrapper.select("time", "memory", "score", "heuristic_score", "status", "user_output", "group_num", "seq", "mode");
                 }
             }
         }
@@ -701,11 +720,13 @@ public class JudgeManager {
                 .collect(Collectors.groupingBy(JudgeCase::getGroupNum, LinkedHashMap::new, Collectors.toList()));
         if (judgeCaseMode == Constants.JudgeCaseMode.SUBTASK_AVERAGE) {
             for (Map.Entry<Integer, List<JudgeCase>> entry : groupJudgeCaseMap.entrySet()) {
-                int sumScore = 0;
+                BigDecimal sumScore = BigDecimal.ZERO;
+                boolean precise = entry.getValue().get(0).getHeuristicScore() != null;
                 boolean hasNotACJudgeCase = false;
                 int acCount = 0;
                 for (JudgeCase judgeCase : entry.getValue()) {
-                    sumScore += judgeCase.getScore();
+                    sumScore = sumScore.add(precise ? judgeCase.getHeuristicScore()
+                            : BigDecimal.valueOf(judgeCase.getScore()));
                     if (!Objects.equals(Constants.Judge.STATUS_ACCEPTED.getStatus(), judgeCase.getStatus())) {
                         hasNotACJudgeCase = true;
                     } else {
@@ -717,10 +738,11 @@ public class JudgeManager {
                 subTaskJudgeCaseVo.setSubtaskDetailList(entry.getValue());
                 subTaskJudgeCaseVo.setAc(acCount);
                 subTaskJudgeCaseVo.setTotal(entry.getValue().size());
-                int score = (int) Math.round(sumScore * 1.0 / entry.getValue().size());
+                BigDecimal score = sumScore.divide(BigDecimal.valueOf(entry.getValue().size()),
+                        precise ? 4 : 0, RoundingMode.HALF_UP);
                 subTaskJudgeCaseVo.setScore(score);
                 if (hasNotACJudgeCase) {
-                    if (score == 0){
+                    if (score.signum() == 0){
                         subTaskJudgeCaseVo.setStatus(Constants.Judge.STATUS_WRONG_ANSWER.getStatus());
                     }else{
                         subTaskJudgeCaseVo.setStatus(Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus());
@@ -732,14 +754,13 @@ public class JudgeManager {
             }
         } else {
             for (Map.Entry<Integer, List<JudgeCase>> entry : groupJudgeCaseMap.entrySet()) {
-                int minScore = 2147483647;
                 JudgeCase finalResJudgeCase = null;
                 int acCount = 0;
                 for (JudgeCase judgeCase : entry.getValue()) {
                     if (!Constants.Judge.STATUS_CANCELLED.getStatus().equals(judgeCase.getStatus())) {
-                        if (judgeCase.getScore() < minScore) {
+                        if (finalResJudgeCase == null || judgeCase.displayScore().doubleValue()
+                                < finalResJudgeCase.displayScore().doubleValue()) {
                             finalResJudgeCase = judgeCase;
-                            minScore = judgeCase.getScore();
                         }
                         if (Objects.equals(Constants.Judge.STATUS_ACCEPTED.getStatus(), judgeCase.getStatus())) {
                             acCount++;
@@ -752,7 +773,7 @@ public class JudgeManager {
                 subTaskJudgeCaseVo.setTotal(entry.getValue().size());
                 if (finalResJudgeCase != null) {
                     subTaskJudgeCaseVo.setMemory(finalResJudgeCase.getMemory());
-                    subTaskJudgeCaseVo.setScore(finalResJudgeCase.getScore());
+                    subTaskJudgeCaseVo.setScore(finalResJudgeCase.displayScore());
                     subTaskJudgeCaseVo.setTime(finalResJudgeCase.getTime());
                     subTaskJudgeCaseVo.setStatus(finalResJudgeCase.getStatus());
                 }

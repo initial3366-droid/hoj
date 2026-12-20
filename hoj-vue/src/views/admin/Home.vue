@@ -69,6 +69,10 @@
           >
         </el-submenu>
 
+        <el-menu-item index="/admin/heuristic">
+          <i class="el-icon-discover"></i>{{ $t('m.Heuristic') }}
+        </el-menu-item>
+
         <el-submenu index="training">
           <template slot="title"
             ><i
@@ -375,6 +379,14 @@
             </mu-list-item>
           </mu-list-item>
 
+          <mu-list-item button to="/admin/heuristic" active-class="mobile-menu-active"
+            @click="opendrawer = !opendrawer">
+            <mu-list-item-action>
+              <mu-icon value=":el-icon-discover" size="24"></mu-icon>
+            </mu-list-item-action>
+            <mu-list-item-title>{{ $t('m.Heuristic') }}</mu-list-item-title>
+          </mu-list-item>
+
           <mu-list-item
             button
             :ripple="false"
@@ -534,7 +546,6 @@ import Avatar from 'vue-avatar';
 export default {
   name: 'app',
   mounted() {
-    this.currentPath = this.$route.path;
     this.getBreadcrumb();
     window.onresize = () => {
       this.page_width();
@@ -548,7 +559,6 @@ export default {
       katexVisible: false,
       opendrawer: false,
       mobileNar: false,
-      currentPath: '',
       routeList: [],
       imgUrl: SITE_LOGO_URL,
     };
@@ -584,6 +594,9 @@ export default {
     },
   },
   computed: {
+    currentPath() {
+      return this.$route.path.startsWith('/admin/heuristic') ? '/admin/heuristic' : this.$route.path;
+    },
     ...mapGetters([
       'userInfo',
       'isSuperAdmin',
@@ -602,7 +615,7 @@ export default {
   },
   watch: {
     $route() {
-      this.getBreadcrumb(); //监听路由变化
+      this.getBreadcrumb();
     },
   },
 };

@@ -10,6 +10,9 @@
 - `artifacts/frontend` 由原有 `hoj-vue` 单独构建，前台与管理后台共用此站点。滚榜沿用 `artifacts/scrollBoard`。使用全新的静态目录进行切换，避免遗留的 `submissions/index.html` 抢先响应预览链接。
 - `sql/V5_0_1__durable_judge.sql` 仅增加任务与榜单版本表，重跑时保留已有行。
 - `sql/V5_0_2__query_indexes.sql` 为评测列表、日期统计、近期通过榜增加三个索引。MySQL 8 使用在线 DDL，仍需预留磁盘和元数据锁等待时间。脚本按索引名跳过已有项，执行前用 SHOW INDEX 核对同名索引定义。
+- `sql/V5_0_3__heuristic.sql` 为题目增加启发式评测标记。已有题目默认归入普通题库。升级后端和判题服务前执行，重复执行会保留已标记的题目。
+- `sql/V5_0_4__heuristic_schedule.sql` 增加独立介绍和起止时间。升级后端和判题服务前执行，旧题未设时间时保持开放。
+- `sql/V5_0_5__heuristic_precision.sql` 为提交和测试点增加四位小数成绩。先升级数据库，再同步升级后端和判题服务。历史成绩未重判时仍读取原整数。
 - `compose.yaml`、`.env.example` 和现有的沙盒构建文件供隔离环境使用。默认使用本机构建的 hoj-judge-pch:local。先构建支持 C++23 的基础镜像，再构建预编译头。
 
 ```bash
@@ -73,6 +76,9 @@ docker build --pull=false --network=none --build-arg JUDGE_IMAGE=qoj-go-judge:1.
 ```bash
 mysql -h DB_HOST -P 3306 -u MIGRATION_USER -p DB_NAME < sql/V5_0_1__durable_judge.sql
 mysql -h DB_HOST -P 3306 -u MIGRATION_USER -p DB_NAME < sql/V5_0_2__query_indexes.sql
+mysql -h DB_HOST -P 3306 -u MIGRATION_USER -p DB_NAME < sql/V5_0_3__heuristic.sql
+mysql -h DB_HOST -P 3306 -u MIGRATION_USER -p DB_NAME < sql/V5_0_4__heuristic_schedule.sql
+mysql -h DB_HOST -P 3306 -u MIGRATION_USER -p DB_NAME < sql/V5_0_5__heuristic_precision.sql
 docker compose config -q
 docker compose up -d
 docker compose ps

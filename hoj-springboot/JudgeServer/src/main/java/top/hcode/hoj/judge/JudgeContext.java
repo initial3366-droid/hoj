@@ -75,6 +75,7 @@ public class JudgeContext {
         finalJudgeRes.setTime(Math.min(time, problem.getTimeLimit()));
         // score
         finalJudgeRes.setScore((Integer) judgeResult.getOrDefault("score", null));
+        finalJudgeRes.setHeuristicScore((java.math.BigDecimal) judgeResult.get("heuristicScore"));
         // oi_rank_score
         finalJudgeRes.setOiRankScore((Integer) judgeResult.getOrDefault("oiRankScore", null));
 

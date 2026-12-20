@@ -3,7 +3,7 @@
 <mapper namespace="top.hcode.hoj.mapper.JudgeMapper">
     <sql id="publicJudgeFilters">
             <where>
-                j.cid = 0 AND j.cpid = 0
+                j.cid = 0 AND j.cpid = 0 AND p.is_heuristic = #{heuristicMine}
                 <if test="username!='' and username!=null">
                     AND j.username like concat('%',#{username},'%')
                 </if>
@@ -31,14 +31,14 @@
     </sql>
 
     <select id="countCommonJudges" resultType="long">
-        SELECT COUNT(*) FROM judge j
+        SELECT COUNT(*) FROM judge j JOIN problem p ON p.id = j.pid
         <include refid="publicJudgeFilters"/>
     </select>
 
     <select id="getCommonJudgeList" resultType="top.hcode.hoj.pojo.vo.JudgeVO" useCache="true">
-        select COALESCE((SELECT p.title FROM problem p WHERE p.id=j.pid), '') AS title,j.submit_id,j.submit_time,j.display_pid,j.username,u.realname AS author_real_name,j.uid,j.pid,j.status,j.share,
-            j.time,j.memory,j.score,j.oi_rank_score,j.length,j.language,j.cid,j.cpid,j.judger,j.is_manual
-            from judge j LEFT JOIN user_info u ON u.uuid = j.uid
+        select COALESCE(p.title, '') AS title,j.submit_id,j.submit_time,j.display_pid,j.username,u.realname AS author_real_name,j.uid,j.pid,j.status,j.share,
+            j.time,j.memory,COALESCE(j.heuristic_score, j.score) AS score,j.oi_rank_score,j.length,j.language,j.cid,j.cpid,j.judger,j.is_manual
+            from judge j JOIN problem p ON p.id = j.pid LEFT JOIN user_info u ON u.uuid = j.uid
             <include refid="publicJudgeFilters"/>
         order by j.submit_time DESC,j.submit_id DESC
     </select>

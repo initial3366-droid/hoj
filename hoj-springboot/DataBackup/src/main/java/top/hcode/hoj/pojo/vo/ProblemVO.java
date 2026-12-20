@@ -6,6 +6,7 @@ import lombok.Data;
 import top.hcode.hoj.pojo.entity.problem.Tag;
 
 import java.io.Serializable;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -25,6 +26,10 @@ public class ProblemVO implements Serializable {
 
     @ApiModelProperty(value = "题目标题")
     private String title;
+
+    private Date heuristicStartTime;
+
+    private Date heuristicEndTime;
 
     @ApiModelProperty(value = "题目难度")
     private Integer difficulty;

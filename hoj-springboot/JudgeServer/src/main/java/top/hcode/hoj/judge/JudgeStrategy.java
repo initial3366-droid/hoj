@@ -26,6 +26,8 @@ import top.hcode.hoj.util.JudgeUtils;
 
 import jakarta.annotation.Resource;
 import java.io.File;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 
 @Slf4j(topic = "hoj")
@@ -360,7 +362,49 @@ public class JudgeStrategy {
         return result;
     }
 
-    // 进行最终测试结果的判断（除编译失败外的评测状态码和时间，空间,OI题目的得分）
+    // Keep full precision until the final sum. Default mode uses relative weights.
+    private BigDecimal scoreHeuristic(List<JSONObject> results, List<JudgeCase> cases, int total, String mode) {
+        BigDecimal sum = BigDecimal.ZERO;
+        Map<Integer, List<BigDecimal>> groups = new HashMap<>();
+        boolean weighted = Constants.JudgeCaseMode.DEFAULT.getMode().equals(mode);
+        long weight = weighted ? results.stream().mapToLong(r -> r.getInt("score", 0)).sum() : 0;
+        if (weighted && weight <= 0) throw new IllegalStateException("Heuristic weights must sum to a positive value");
+        for (int i = 0; i < cases.size(); i++) {
+            JudgeCase row = cases.get(i);
+            JSONObject result = results.get(i);
+            BigDecimal fraction = BigDecimal.ZERO;
+            if (Constants.Judge.STATUS_ACCEPTED.getStatus().equals(row.getStatus())) {
+                fraction = BigDecimal.ONE;
+            } else if (Constants.Judge.STATUS_PARTIAL_ACCEPTED.getStatus().equals(row.getStatus())) {
+                double value = result.getDouble("percentage", 0.0);
+                if (Double.isFinite(value)) fraction = BigDecimal.valueOf(Math.max(0, Math.min(1, value)));
+            }
+            BigDecimal earned = fraction.multiply(BigDecimal.valueOf(result.getInt("score", 0)));
+            if (weighted) {
+                sum = sum.add(earned);
+                earned = earned.multiply(BigDecimal.valueOf(total))
+                        .divide(BigDecimal.valueOf(weight), 4, RoundingMode.HALF_UP);
+            } else {
+                groups.computeIfAbsent(row.getGroupNum(), k -> new ArrayList<>()).add(earned);
+            }
+            row.setHeuristicScore(earned.setScale(4, RoundingMode.HALF_UP));
+            row.setScore(row.getHeuristicScore().intValue());
+        }
+        if (weighted) {
+            return sum.multiply(BigDecimal.valueOf(total))
+                    .divide(BigDecimal.valueOf(weight), 4, RoundingMode.HALF_UP);
+        }
+        for (List<BigDecimal> group : groups.values()) {
+            if (Constants.JudgeCaseMode.SUBTASK_LOWEST.getMode().equals(mode)) {
+                sum = sum.add(Collections.min(group));
+            } else {
+                sum = sum.add(group.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .divide(BigDecimal.valueOf(group.size()), 4, RoundingMode.HALF_UP));
+            }
+        }
+        return sum.min(BigDecimal.valueOf(total)).setScale(4, RoundingMode.HALF_UP);
+    }
+
     public HashMap<String, Object> getJudgeInfo(List<JSONObject> testCaseResultList,
                                                 Problem problem,
                                                 Judge judge,
@@ -368,6 +412,7 @@ public class JudgeStrategy {
 
         boolean isACM = Objects.equals(problem.getType(), Constants.Contest.TYPE_ACM.getCode());
 
+        boolean heuristic = Boolean.TRUE.equals(problem.getIsHeuristic());
         List<JSONObject> errorTestCaseList = new ArrayList<>();
 
         List<JudgeCase> allCaseResList = new ArrayList<>(testCaseResultList.size());
@@ -402,7 +447,7 @@ public class JudgeStrategy {
                 judgeCase.setUserOutput(msg);
             }
 
-            if (isACM) {
+            if (isACM || heuristic) {
                 if (!Objects.equals(status, Constants.Judge.STATUS_ACCEPTED.getStatus())) {
                     errorTestCaseList.add(jsonObject);
                 }
@@ -428,6 +473,9 @@ public class JudgeStrategy {
             allCaseResList.add(judgeCase);
         });
 
+        BigDecimal precise = heuristic
+                ? scoreHeuristic(testCaseResultList, allCaseResList, problem.getIoScore(), judgeCaseMode) : null;
+
         // 更新到数据库
         if (output != null) {
             output.addAll(allCaseResList);
@@ -437,7 +485,7 @@ public class JudgeStrategy {
 
         // 获取判题的运行时间，运行空间，OI得分
         HashMap<String, Object> result = computeResultInfo(allCaseResList,
-                isACM,
+                isACM || heuristic,
                 errorTestCaseList.size(),
                 problem.getIoScore(),
                 problem.getDifficulty(),
@@ -445,6 +493,10 @@ public class JudgeStrategy {
 
         // 如果该题为ACM类型的题目，多个测试点全部正确则AC，否则取第一个错误的测试点的状态
         // 如果该题为OI类型的题目, 若多个测试点全部正确则AC，若全部错误则取第一个错误测试点状态，否则为部分正确
+        if (precise != null) {
+            result.put("heuristicScore", precise);
+            result.put("score", precise.intValue());
+        }
         if (errorTestCaseList.size() == 0) { // 全部测试点正确，则为AC
             result.put("code", Constants.Judge.STATUS_ACCEPTED.getStatus());
         } else if (isACM || errorTestCaseList.size() == testCaseResultList.size()) {

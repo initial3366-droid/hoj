@@ -76,7 +76,7 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
     private final static Pattern EOL_PATTERN = Pattern.compile("[^\\S\\n]+(?=\\n)");
 
     public Page<ProblemVO> getProblemList(int limit, int currentPage, Long pid, String title, Integer difficulty,
-                                          List<Long> tid, String oj) {
+                                          List<Long> tid, String oj, boolean heuristic) {
 
         //新建分页
         Page<ProblemVO> page = new Page<>(currentPage, limit);
@@ -86,7 +86,7 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
             tagListSize = tid.size();
         }
 
-        List<ProblemVO> problemList = baseMapper.getProblemList(page, pid, title, difficulty, tid, tagListSize, oj);
+        List<ProblemVO> problemList = baseMapper.getProblemList(page, pid, title, difficulty, tid, tagListSize, oj, heuristic);
 
         if (problemList.size() > 0) {
             List<Long> pidList = problemList.stream().map(ProblemVO::getPid).collect(Collectors.toList());
@@ -304,7 +304,8 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
             }
             // 设置oi总分数，根据每个测试点的加和
             if (problem.getType().intValue() == Constants.Contest.TYPE_OI.getCode()) {
-                int sumScore = calProblemTotalScore(problem.getJudgeCaseMode(), problemDto.getSamples());
+                int sumScore = Boolean.TRUE.equals(problem.getIsHeuristic()) ? problem.getIoScore()
+                        : calProblemTotalScore(problem.getJudgeCaseMode(), problemDto.getSamples());
                 problem.setIoScore(sumScore);
             }
             // 执行批量删除操作
@@ -448,7 +449,6 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
         boolean addCasesToProblemResult = true;
         // 为新的题目添加对应的case
         if (problemDto.getIsUploadTestCase()) { // 如果是选择上传测试文件的，则需要遍历对应文件夹，读取数据。。
-            int sumScore = 0;
             String testcaseDir = problemDto.getUploadTestcaseDir();
             // 如果是io题目统计总分
             List<ProblemCase> problemCases = problemDto.getSamples();
@@ -456,17 +456,16 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
                 throw new RuntimeException("The test cases of problem must not be empty!");
             }
             for (ProblemCase problemCase : problemCases) {
-                if (problemCase.getScore() != null) {
-                    sumScore += problemCase.getScore();
-                }
                 if (StringUtils.isEmpty(problemCase.getOutput())) {
                     String filePreName = problemCase.getInput().split("\\.")[0];
                     problemCase.setOutput(filePreName + ".out");
                 }
                 problemCase.setPid(pid);
             }
-            // 设置oi总分数，根据每个测试点的加和
+            // 与手动录入、编辑和判题端使用相同的子任务计分规则
             if (problem.getType().intValue() == Constants.Contest.TYPE_OI.getCode()) {
+                int sumScore = Boolean.TRUE.equals(problem.getIsHeuristic()) ? problem.getIoScore()
+                        : calProblemTotalScore(problem.getJudgeCaseMode(), problemCases);
                 UpdateWrapper<Problem> problemUpdateWrapper = new UpdateWrapper<>();
                 problemUpdateWrapper.eq("id", pid)
                         .set("io_score", sumScore);
@@ -488,7 +487,8 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
                     // 设置好新题目的pid和累加总分数
                     problemCase.setPid(pid);
                 }
-                int sumScore = calProblemTotalScore(problem.getJudgeCaseMode(), problemDto.getSamples());
+                int sumScore = Boolean.TRUE.equals(problem.getIsHeuristic()) ? problem.getIoScore()
+                        : calProblemTotalScore(problem.getJudgeCaseMode(), problemDto.getSamples());
                 addCasesToProblemResult = problemCaseEntityService.saveOrUpdateBatch(problemDto.getSamples());
                 UpdateWrapper<Problem> problemUpdateWrapper = new UpdateWrapper<>();
                 problemUpdateWrapper.eq("id", pid)
@@ -776,7 +776,7 @@ public class ProblemEntityService extends ServiceImpl<ProblemMapper, Problem> {
     }
 
 
-    private Integer calProblemTotalScore(String judgeCaseMode, List<ProblemCase> problemCaseList) {
+    public static Integer calProblemTotalScore(String judgeCaseMode, List<ProblemCase> problemCaseList) {
         int sumScore = 0;
         if (Constants.JudgeCaseMode.SUBTASK_LOWEST.getMode().equals(judgeCaseMode)) {
             HashMap<Integer, Integer> groupNumMapScore = new HashMap<>();

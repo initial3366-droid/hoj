@@ -1,5 +1,6 @@
 package top.hcode.hoj.manager.oj;
 
+import top.hcode.hoj.validator.HeuristicAccess;
 import top.hcode.hoj.service.oj.PublicAuthorNames;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -353,7 +354,7 @@ public class ContestManager {
         //查询题目详情，题目标签，题目语言，题目做题情况
         Problem problem = problemEntityService.getById(contestProblem.getPid());
 
-        if (problem.getAuth() == 2) {
+        if (problem.getAuth() == 2 || !HeuristicAccess.canView(problem, System.currentTimeMillis())) {
             throw new StatusForbiddenException("该比赛题目当前不可访问！");
         }
 
@@ -427,7 +428,7 @@ public class ContestManager {
         }
         // 将数据统一写入到一个Vo返回数据实体类中
         return new ProblemInfoVO(problem, tags, languagesStr, problemCount, LangNameAndCode,
-                publicAuthorNames.byUsername(problem.getAuthor()));
+                publicAuthorNames.byUsername(problem.getAuthor()), true);
     }
 
 

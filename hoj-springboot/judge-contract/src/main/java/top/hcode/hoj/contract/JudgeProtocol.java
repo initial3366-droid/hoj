@@ -1,5 +1,6 @@
 package top.hcode.hoj.contract;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +29,7 @@ public final class JudgeProtocol {
         public Integer time;
         public Integer memory;
         public Integer score;
+        public BigDecimal heuristicScore;
         public Integer oiRankScore;
         public String errorMessage;
         public List<Case> cases = new ArrayList<>();
@@ -39,6 +41,7 @@ public final class JudgeProtocol {
         public Integer time;
         public Integer memory;
         public Integer score;
+        public BigDecimal heuristicScore;
         public Integer groupNum;
         public Integer seq;
         public String mode;

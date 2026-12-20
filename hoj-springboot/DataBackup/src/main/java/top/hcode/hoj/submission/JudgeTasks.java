@@ -211,13 +211,13 @@ public class JudgeTasks {
     }
 
     private void saveResult(long id, Map<String,Object> judge, JudgeProtocol.Result result) {
-        db.update("UPDATE judge SET status=?,score=?,oi_rank_score=?,time=?,memory=?,error_message=? WHERE submit_id=?",
-                result.status,result.score,result.oiRankScore,result.time,result.memory,result.errorMessage,id);
+        db.update("UPDATE judge SET status=?,score=?,heuristic_score=?,oi_rank_score=?,time=?,memory=?,error_message=? WHERE submit_id=?",
+                result.status,result.score,result.heuristicScore,result.oiRankScore,result.time,result.memory,result.errorMessage,id);
         db.update("DELETE FROM judge_case WHERE submit_id=?",id);
         if (!result.cases.isEmpty()) {
-            db.batchUpdate("INSERT INTO judge_case(submit_id,uid,pid,case_id,status,time,memory,score,group_num,seq,mode," +
-                    "input_data,output_data,user_output) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", result.cases, 100, (ps,c) -> {
-                Object[] fields = {id,judge.get("uid"),judge.get("pid"),c.caseId,c.status,c.time,c.memory,c.score,
+            db.batchUpdate("INSERT INTO judge_case(submit_id,uid,pid,case_id,status,time,memory,score,heuristic_score,group_num,seq,mode," +
+                    "input_data,output_data,user_output) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", result.cases, 100, (ps,c) -> {
+                Object[] fields = {id,judge.get("uid"),judge.get("pid"),c.caseId,c.status,c.time,c.memory,c.score,c.heuristicScore,
                         c.groupNum,c.seq,c.mode,c.inputData,c.outputData,c.userOutput};
                 for (int i=0;i<fields.length;i++) ps.setObject(i+1,fields[i]);
             });

@@ -551,7 +551,6 @@
                     icon="el-icon-folder-checked"
                     @click="compileSPJ"
                     :loading="loadingCompile"
-                    style="margin-left:10px"
                   >{{ $t('m.Compile') }}
                   </el-button>
                 </template>
@@ -631,6 +630,7 @@
                 <el-form-item :error="error.testcase">
                   <el-upload
                     :action="uploadFileUrl+'&mode='+problem.judgeCaseMode"
+                    :headers="{ Authorization: $store.getters.token }"
                     name="file"
                     :show-file-list="true"
                     :on-success="uploadSucceeded"

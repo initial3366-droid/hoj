@@ -33,7 +33,11 @@
                   slot="header"
                   class="panel-title"
                 >
-                  <span>{{ problemData.problem.title }}</span><br />
+                  <router-link v-if="problemData.problem.isHeuristic && !contestID && !groupID"
+                    :to="{ name: 'HeuristicDetails', params: { problemID } }">
+                    <i class="el-icon-back"></i> {{ problemData.problem.title }}
+                  </router-link>
+                  <span v-else>{{ problemData.problem.title }}</span><br />
                   <div class="problem-tag">
                     <span v-if="problemData.problem.isFileIO"
                       style="padding-right: 10px">
@@ -183,7 +187,7 @@
                       <span>{{ $t('m.Score') }}：{{ problemData.problem.ioScore }}
                       </span>
                       <span
-                        v-if="!contestID"
+                        v-if="!contestID && !problemData.problem.isHeuristic"
                         style="margin-left:5px;"
                       >
                         {{ $t('m.OI_Rank_Score') }}：{{
@@ -380,7 +384,7 @@
                       v-if="problemData.problem.type == 1"
                     >
                       <template v-slot="{ row }">
-                        <template v-if="contestID && row.score != null">
+                        <template v-if="(contestID || problemData.problem.isHeuristic) && row.score != null">
                           <el-tag
                             effect="plain"
                             size="medium"
@@ -995,6 +999,7 @@ export default {
     getMySubmission() {
       let params = {
         onlyMine: true,
+        heuristicMine: this.$route.path.startsWith("/heuristic/") || this.problemData.problem.isHeuristic || undefined,
         currentPage: this.mySubmission_currentPage,
         problemID: this.problemID,
         contestID: this.contestID,
@@ -1258,6 +1263,7 @@ export default {
       }
     },
     init() {
+      clearInterval(this.heuristicClock);
       if(this.$route.name === "ContestFullProblemDetails"){
         this.$store.dispatch('getContest');
       }
@@ -1281,6 +1287,26 @@ export default {
       api[func](this.problemID, this.contestID, this.groupID, true).then(
         (res) => {
           let result = res.data.data;
+          if (result.problem.isHeuristic && !this.contestID) {
+            const { heuristicStartTime, heuristicEndTime, problemId } = result.problem;
+            if (!result.canViewStatement || (heuristicStartTime && result.serverTime < new Date(heuristicStartTime)) ||
+                (heuristicEndTime && result.serverTime >= new Date(heuristicEndTime))) {
+              this.loading = false;
+              this.$router.replace("/heuristic/" + encodeURIComponent(problemId) +
+                (result.canViewStatement ? "?tab=info" : ""));
+              return;
+            }
+            if (heuristicEndTime) {
+              const deadline = Date.now() + (new Date(heuristicEndTime).getTime() - result.serverTime);
+              clearInterval(this.heuristicClock);
+              this.heuristicClock = setInterval(() => {
+                if (Date.now() >= deadline) {
+                  clearInterval(this.heuristicClock);
+                  this.$router.replace("/heuristic/" + encodeURIComponent(problemId));
+                }
+              }, 1000);
+            }
+          }
           this.changeDomTitle({ title: result.problem.title });
           result["myStatus"] = -10; // 设置默认值
 
@@ -1519,7 +1545,8 @@ export default {
         let submitId = this.submissionId;
         api.getSubmission(submitId).then(
           (res) => {
-            this.result.status = res.data.data.submission.status;
+            const { status, score } = res.data.data.submission;
+            this.result = { status, score };
             if (Object.keys(res.data.data.submission).length !== 0) {
               // status不为判题和排队中才表示此次判题结束
               if (
@@ -1735,6 +1762,7 @@ export default {
       });
     },
     beforeLeaveDo(cid){
+      clearInterval(this.heuristicClock);
       clearInterval(this.refreshStatus);
       storage.set(
         buildProblemCodeAndSettingKey(this.problemID, cid),
@@ -1773,7 +1801,9 @@ export default {
     },
     submissionStatus() {
       return {
-        text: JUDGE_STATUS[this.result.status]["name"],
+        text: JUDGE_STATUS[this.result.status]["name"] +
+          (this.problemData.problem.isHeuristic && !this.contestID && this.result.score != null
+            ? " · " + this.result.score + " / " + this.problemData.problem.ioScore : ""),
         color: JUDGE_STATUS[this.result.status]["rgb"],
       };
     },
@@ -1855,6 +1885,10 @@ export default {
       this.init();
     },
     isAuthenticated(newVal) {
+      if (!newVal && this.problemData.problem.isHeuristic) {
+        this.$router.replace("/heuristic/" + encodeURIComponent(this.problemID));
+        return;
+      }
       if (newVal === true) {
         this.submitted = false;
         this.submitDisabled = false;

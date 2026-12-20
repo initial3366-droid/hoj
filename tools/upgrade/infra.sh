@@ -34,7 +34,15 @@ elif [[ -z "${BENCH_ROOT:-}" ]]; then
   echo "Missing V5_0_2 migration" >&2
   exit 1
 fi
+# The leaderboard E2E uses the real API and queue, without starting judge workers.
+if [[ "${HOJ_HEURISTIC_E2E:-0}" == 1 ]] && command -v redis-server >/dev/null; then
+  redis-server --bind 127.0.0.1 --port "$REDIS_PORT" --requirepass "$REDIS_PASSWORD" \
+    --dir "$WORK" > "$WORK/redis.log" 2>&1 &
+  echo $! > "$WORK/redis.pid"
+  return
+fi
 docker run --rm -d -p 127.0.0.1:$REDIS_PORT:6379 redis:7-alpine redis-server --requirepass "$REDIS_PASSWORD" > "$WORK/redis.id"
+if [[ "${HOJ_HEURISTIC_E2E:-0}" == 1 ]]; then return; fi
 if [[ "${HOJ_NATIVE_ARM64:-false}" == true ]]; then
   export HOJ_SANDBOX_PYTHON=${BENCH_PYTHON:-3.11} HOJ_SANDBOX_LANGUAGES="GCC 12.2,G++ 12.2,Python 3.11,OpenJDK 17"
   image=${HOJ_ARM64_IMAGE:?Set the local trusted ARM64 go-judge image}

@@ -51,16 +51,39 @@ export default {
   box-shadow: 0 1px 2px 0 rgb(34 36 38 / 15%), 0 0 0 1px rgb(34 36 38 / 15%);
 }
 .accordion header {
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 9px 14px;
 }
 .title {
   font-size: 16px;
-  margin: 0 0 0 10px;
-  line-height: 50px;
+  line-height: 1.5;
   font-weight: bolder;
 }
 .header_right {
-  float: right;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.header_right /deep/ .el-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.header_right /deep/ .el-radio {
+  margin-right: 0;
+}
+.header_right /deep/ .el-button {
+  flex-shrink: 0;
 }
 
 .body {

@@ -3,7 +3,7 @@
     <el-card>
       <div slot="header">
         <span class="panel-title home-title">{{
-          query.contestId ? $t('m.Contest_Problem_List') : $t('m.Problem_List')
+          isHeuristic ? $t('m.Heuristic') : query.contestId ? $t('m.Contest_Problem_List') : $t('m.Problem_List')
         }}</span>
         <div class="filter-row">
           <span>
@@ -24,7 +24,7 @@
               >{{ $t('m.Add_From_Public_Problem') }}
             </el-button>
           </span>
-          <span>
+          <span v-if="!isHeuristic">
             <el-button
               type="success"
               size="small"
@@ -44,7 +44,7 @@
             ></vxe-input>
           </span>
 
-          <span>
+          <span v-if="!isHeuristic">
             <el-select
               v-model="query.oj"
               @change="ProblemListChangeFilter"
@@ -79,6 +79,7 @@
                 :value="2"
               ></el-option>
               <el-option
+                v-if="!isHeuristic"
                 :label="$t('m.Contest_Problem')"
                 :value="3"
               ></el-option>
@@ -87,6 +88,7 @@
         </div>
       </div>
       <vxe-table
+        :key="routeName"
         stripe
         auto-resize
         :data="problemList"
@@ -172,13 +174,21 @@
           show-overflow
         >
         </vxe-table-column>
-        <vxe-table-column min-width="120" :title="$t('m.Created_Time')">
+        <vxe-table-column v-if="isHeuristic" min-width="75" field="ioScore" :title="$t('m.Total_Score')" />
+        <vxe-table-column v-if="isHeuristic" field="heuristicStartTime" min-width="155" :title="$t('m.StartAt')">
+          <template v-slot="{ row }"><span v-if="row.heuristicStartTime">{{ row.heuristicStartTime | localtime }}</span></template>
+        </vxe-table-column>
+        <vxe-table-column v-if="isHeuristic" field="heuristicEndTime" min-width="155" :title="$t('m.EndAt')">
+          <template v-slot="{ row }"><span v-if="row.heuristicEndTime">{{ row.heuristicEndTime | localtime }}</span></template>
+        </vxe-table-column>
+        <vxe-table-column v-if="!isHeuristic" min-width="120" :title="$t('m.Created_Time')">
           <template v-slot="{ row }">
             {{ row.gmtCreate | localtime }}
           </template>
         </vxe-table-column>
         <vxe-table-column
           min-width="96"
+          v-if="!isHeuristic"
           field="modifiedUser"
           :title="$t('m.Modified_User')"
           show-overflow
@@ -202,6 +212,7 @@
                 :value="2"
               ></el-option>
               <el-option
+                v-if="!isHeuristic"
                 :label="$t('m.Contest_Problem')"
                 :value="3"
                 :disabled="!query.contestId"
@@ -375,7 +386,7 @@ export default {
       problemList: [],
       contestProblemMap: {},
       loading: false,
-      routeName: '',
+      routeName: this.$route.name,
       // for make public use
       currentProblemID: '',
       currentRow: {},
@@ -406,7 +417,10 @@ export default {
   computed: {
     ...mapGetters(['userInfo', 'isSuperAdmin', 'isProblemAdmin']),
     isContest() {
-      return !(this.routeName == 'admin-problem-list' && !this.query.contestId);
+      return this.routeName === 'admin-contest-problem-list';
+    },
+    isHeuristic() {
+      return this.routeName === 'admin-heuristic';
     },
   },
   methods: {
@@ -427,7 +441,9 @@ export default {
     },
 
     goEdit(problemId) {
-      if (this.routeName === 'admin-problem-list') {
+      if (this.isHeuristic) {
+        this.$router.push({ path: `/admin/heuristic/edit/${problemId}`, query: { back: this.$route.fullPath } });
+      } else if (!this.isContest) {
         this.$router.push({
           name: 'admin-edit-problem',
           params: { problemId },
@@ -443,7 +459,9 @@ export default {
       }
     },
     goCreateProblem() {
-      if (this.routeName === 'admin-problem-list') {
+      if (this.isHeuristic) {
+        this.$router.push({ path: '/admin/heuristic/create', query: { back: this.$route.fullPath } });
+      } else if (!this.isContest) {
         this.$router.push({
           name: 'admin-create-problem',
           query: {
@@ -469,7 +487,7 @@ export default {
         });
       } else {
         this.$router.push({
-          name: 'admin-problem-list',
+          name: this.routeName,
           query: this.query,
         });
       }
@@ -496,8 +514,9 @@ export default {
         params['auth'] = this.query.problemListAuth;
       }
       this.loading = true;
-      if (this.routeName === 'admin-problem-list') {
+      if (!this.isContest) {
         this.showPagination = false;
+        params.heuristic = this.isHeuristic;
         api.admin_getProblemList(params).then(
           (res) => {
             this.loading = false;
@@ -540,7 +559,7 @@ export default {
       }).then(
         () => {
           let funcName =
-            this.routeName === 'admin-problem-list'
+            !this.isContest
               ? 'admin_deleteProblem'
               : 'admin_deleteContestProblem';
           api[funcName](id, null)

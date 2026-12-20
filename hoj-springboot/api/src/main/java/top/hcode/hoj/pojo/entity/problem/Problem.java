@@ -41,6 +41,15 @@ public class Problem implements Serializable {
     @ApiModelProperty(value = "0为ACM,1为OI")
     private Integer type;
 
+    @ApiModelProperty(value = "启发式评测专区")
+    private Boolean isHeuristic;
+
+    private String heuristicIntro;
+
+    private Date heuristicStartTime;
+
+    private Date heuristicEndTime;
+
     @ApiModelProperty(value = "default,spj,interactive")
     private String judgeMode;
 

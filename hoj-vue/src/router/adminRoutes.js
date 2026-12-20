@@ -82,6 +82,12 @@ const adminRoutes= [
           meta: { requireSuperAdmin: true,title:'System Switch'},
         },
         {
+          path: 'heuristic',
+          name: 'admin-heuristic',
+          component: ProblemList,
+          meta: { title: 'Heuristic' },
+        },
+        {
           path: 'problems',
           name: 'admin-problem-list',
           component: ProblemList,
@@ -89,12 +95,14 @@ const adminRoutes= [
         },
         {
           path: 'problem/create',
+          alias: '/admin/heuristic/create',
           name: 'admin-create-problem',
           component: Problem,
           meta: { title:'Create Problem'},
         },
         {
           path: 'problem/edit/:problemId',
+          alias: '/admin/heuristic/edit/:problemId',
           name: 'admin-edit-problem',
           component: Problem,
           meta: { title:'Edit Problem'},

@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 import top.hcode.hoj.pojo.vo.ProblemVO;
+import top.hcode.hoj.pojo.vo.HeuristicScoreVO;
 import top.hcode.hoj.pojo.entity.problem.Problem;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
@@ -27,5 +28,13 @@ public interface ProblemMapper extends BaseMapper<Problem> {
                                    @Param("difficulty") Integer difficulty,
                                    @Param("tid") List<Long> tid,
                                    @Param("tagListSize") Integer tagListSize,
-                                   @Param("oj") String oj);
+                                   @Param("oj") String oj,
+                                   @Param("heuristic") boolean heuristic);
+
+    IPage<HeuristicScoreVO> getHeuristicScores(IPage<HeuristicScoreVO> page,
+                                               @Param("problemId") String problemId,
+                                               @Param("allScores") boolean allScores,
+                                          @Param("username") String username,
+                                          @Param("author") String author,
+                                          @Param("status") Integer status);
 }
